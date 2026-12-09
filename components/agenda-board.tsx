@@ -12,6 +12,7 @@ import {
 } from "@/app/actions/agenda"
 import { Button } from "@/components/ui/button"
 import { AgendaListing } from "@/components/agenda-listing"
+import { filterTasksByStatus, type StatusFilter } from "@/lib/agenda-filters"
 import { CommemorativeDatesManager } from "@/components/commemorative-dates-manager"
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, ImagePlus, List, Pencil, Plus, Trash2, X, Gift } from "lucide-react"
 import { useMemo, useState, useTransition } from "react"
@@ -38,11 +39,13 @@ export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemor
   const [form, setForm] = useState<FormState | null>(null)
   const [view, setView] = useState<"agenda" | "listagem" | "datas">("agenda")
   const [selectedDate, setSelectedDate] = useState("")
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("todos")
   const [isSaving, setIsSaving] = useState(false)
   const [uploadError, setUploadError] = useState("")
   const [statusError, setStatusError] = useState("")
   const [isPending, startTransition] = useTransition()
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(startOfWeek(week), index)), [week])
+  const visibleTasks = useMemo(() => filterTasksByStatus(tasks, statusFilter), [tasks, statusFilter])
 
   function reload(nextWeek = week) {
     const nextDays = Array.from({ length: 7 }, (_, index) => addDays(startOfWeek(nextWeek), index))
@@ -111,7 +114,7 @@ export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemor
   }
   function image(event: React.ChangeEvent<HTMLInputElement>) { const file = event.target.files?.[0]; if (!file) return; if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) { setUploadError("Escolha uma imagem de até 5 MB."); return } setUploadError(""); setForm((current) => current ? { ...current, imageFile: file, imageData: URL.createObjectURL(file) } : current) }
   const rowHeight = (hour: number) => {
-    const maximum = Math.max(0, ...days.map((day) => tasks.filter((task) => task.date.slice(0, 10) === dateKey(day) && Number(task.time.slice(0, 2)) === hour).length))
+    const maximum = Math.max(0, ...days.map((day) => visibleTasks.filter((task) => task.date.slice(0, 10) === dateKey(day) && Number(task.time.slice(0, 2)) === hour).length))
     return `${Math.max(6, 6 + (maximum - 1) * 5)}rem`
   }
 
@@ -136,6 +139,13 @@ export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemor
             <input type="date" value={selectedDate} onChange={(event) => filterByDate(event.target.value)} className="h-9 rounded-lg border border-border bg-background px-2 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-ring/40" aria-label="Filtrar agenda por data" />
           </label>
           {selectedDate ? <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedDate("")}>Limpar</Button> : null}
+          <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <span>Status</span>
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)} className="h-9 rounded-lg border border-border bg-background px-2 text-sm font-normal text-foreground outline-none focus:ring-2 focus:ring-ring/40" aria-label="Filtrar agenda por status">
+              <option value="todos">Todos os status</option>
+              {STATUS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+          </label>
         </div>
         <p className="text-sm font-medium">{formatDay(days[0])} — {formatDay(days[6])}</p><span className="text-xs text-muted-foreground">{isPending ? "Salvando..." : "Sincronizado"}</span>
       </div>
@@ -146,7 +156,7 @@ export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemor
             {days.map((day) => {
               const key = dateKey(day)
               const today = key === dateKey(new Date())
-              const dayTasks = tasks.filter((task) => task.date.slice(0, 10) === key)
+              const dayTasks = visibleTasks.filter((task) => task.date.slice(0, 10) === key)
               return <div key={key} className={`border-r border-border p-3 last:border-r-0 ${today ? "bg-primary/10" : ""}`}>
                 <div className="flex items-center justify-between gap-1"><p className="text-xs font-semibold">{new Intl.DateTimeFormat("pt-BR", { weekday: "short" }).format(day).replace(".", "")}</p>{today ? <span className="rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-semibold text-primary-foreground">Hoje</span> : null}</div>
                 <p className="mt-1 text-lg font-semibold leading-none">{day.getDate()}</p>
@@ -159,7 +169,7 @@ export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemor
             {days.map((day) => {
               const key = dateKey(day)
               return <div key={key} className="border-r border-border last:border-r-0">{HOURS.map((hour) => {
-                const hourTasks = tasks.filter((task) => task.date.slice(0, 10) === key && Number(task.time.slice(0, 2)) === hour)
+                const hourTasks = visibleTasks.filter((task) => task.date.slice(0, 10) === key && Number(task.time.slice(0, 2)) === hour)
                 return <div key={hour} style={{ height: rowHeight(hour) }} className="group relative border-b border-border p-1.5 hover:bg-muted/30">
                   <button type="button" onClick={() => setForm(emptyForm(`${key}`))} className="absolute right-1 top-1 hidden rounded-md p-1 text-muted-foreground hover:bg-primary/10 hover:text-primary group-hover:block" aria-label={`Adicionar agendamento em ${key} às ${hour}:00`}><Plus className="size-3.5" /></button>
                   <div className="flex flex-col gap-1">{hourTasks.map((task) => <article key={task.id} className="rounded-lg border border-primary/30 bg-primary/10 p-2 shadow-sm"><div className="flex items-start gap-1.5"><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-foreground">{task.name}</p><p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground"><Clock3 className="size-3" />{task.time}</p></div><button type="button" className="rounded p-0.5 text-muted-foreground hover:text-foreground" onClick={() => setForm({ ...task, imageFile: null, notes: task.notes ?? "" })} aria-label="Editar tarefa"><Pencil className="size-3" /></button></div><div className="mt-1.5 flex items-center gap-1"><select aria-label={`Status de ${task.name}`} value={task.status} onChange={(event) => status(task.id, event.target.value as AgendaStatus)} className="h-6 min-w-0 flex-1 rounded border border-border bg-card px-1 text-[10px] outline-none focus:ring-2 focus:ring-ring/40">{STATUS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><button type="button" className="rounded p-1 text-muted-foreground hover:text-destructive" onClick={() => remove(task.id)} aria-label="Excluir tarefa"><Trash2 className="size-3" /></button></div></article>)}</div>

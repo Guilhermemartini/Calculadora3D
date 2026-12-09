@@ -11,6 +11,7 @@ import {
   type AgendaTask,
 } from "@/app/actions/agenda"
 import { Button } from "@/components/ui/button"
+import { AgendaListing } from "@/components/agenda-listing"
 import { CommemorativeDatesManager } from "@/components/commemorative-dates-manager"
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, ImagePlus, List, Pencil, Plus, Trash2, X, Gift } from "lucide-react"
 import { useMemo, useState, useTransition } from "react"
@@ -39,6 +40,7 @@ export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemor
   const [selectedDate, setSelectedDate] = useState("")
   const [isSaving, setIsSaving] = useState(false)
   const [uploadError, setUploadError] = useState("")
+  const [statusError, setStatusError] = useState("")
   const [isPending, startTransition] = useTransition()
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(startOfWeek(week), index)), [week])
 
@@ -91,13 +93,23 @@ export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemor
     } finally { setIsSaving(false) }
   }
   function remove(id: string) { if (!window.confirm("Excluir esta tarefa?")) return; startTransition(async () => { await deleteAgendaTask(id); reload() }) }
-  function status(id: string, value: AgendaStatus) {
-    setTasks((current) => current.map((task) => task.id === id ? { ...task, status: value } : task))
-    setAllTasks((current) => current.map((task) => task.id === id ? { ...task, status: value } : task))
-    startTransition(async () => await updateAgendaTaskStatus(id, value))
+  async function status(id: string, value: AgendaStatus) {
+    const previous = allTasks.find((task) => task.id === id)?.status
+    if (!previous || previous === value) return
+    const applyStatus = (nextStatus: AgendaStatus) => {
+      setTasks((current) => current.map((task) => task.id === id ? { ...task, status: nextStatus } : task))
+      setAllTasks((current) => current.map((task) => task.id === id ? { ...task, status: nextStatus } : task))
+    }
+    setStatusError("")
+    applyStatus(value)
+    try {
+      await updateAgendaTaskStatus(id, value)
+    } catch {
+      applyStatus(previous)
+      setStatusError("Não foi possível atualizar o status da tarefa. Ela voltou para a coluna original.")
+    }
   }
   function image(event: React.ChangeEvent<HTMLInputElement>) { const file = event.target.files?.[0]; if (!file) return; if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) { setUploadError("Escolha uma imagem de até 5 MB."); return } setUploadError(""); setForm((current) => current ? { ...current, imageFile: file, imageData: URL.createObjectURL(file) } : current) }
-  const sortedTasks = useMemo(() => [...allTasks].sort((a, b) => `${a.date.slice(0, 10)} ${a.time}`.localeCompare(`${b.date.slice(0, 10)} ${b.time}`)), [allTasks])
   const rowHeight = (hour: number) => {
     const maximum = Math.max(0, ...days.map((day) => tasks.filter((task) => task.date.slice(0, 10) === dateKey(day) && Number(task.time.slice(0, 2)) === hour).length))
     return `${Math.max(6, 6 + (maximum - 1) * 5)}rem`
@@ -114,6 +126,7 @@ export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemor
         <button type="button" role="tab" aria-selected={view === "listagem"} onClick={() => setView("listagem")} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${view === "listagem" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}><List className="size-4" /> Listagem</button>
         <button type="button" role="tab" aria-selected={view === "datas"} onClick={() => setView("datas")} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${view === "datas" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}><Gift className="size-4" /> Datas comemorativas</button>
       </div>
+      {statusError ? <p role="alert" className="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">{statusError}</p> : null}
       {view === "datas" ? <CommemorativeDatesManager userId={userId} initialDates={initialCommemorativeDates} /> : view === "agenda" ? <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
         <div className="flex items-center gap-2"><Button variant="outline" size="icon" onClick={() => shift(-1)} aria-label="Semana anterior"><ChevronLeft /></Button><Button variant="outline" size="icon" onClick={() => shift(1)} aria-label="Próxima semana"><ChevronRight /></Button><Button variant="outline" onClick={goToday}><CalendarDays /> Hoje</Button></div>
@@ -156,10 +169,12 @@ export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemor
           </div>
         </div>
       </div>
-      </> : <section className="rounded-2xl border border-border bg-card shadow-sm">
-        <div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="font-semibold">Serviços agendados</h2><p className="text-sm text-muted-foreground">Ordenados dos mais próximos aos mais longos.</p></div><span className="text-sm text-muted-foreground">{sortedTasks.length} {sortedTasks.length === 1 ? "serviço" : "serviços"}</span></div>
-        {sortedTasks.length === 0 ? <div className="p-10 text-center text-sm text-muted-foreground">Nenhum serviço agendado.</div> : <div className="divide-y divide-border">{sortedTasks.map((task) => <article key={task.id} className="flex flex-wrap items-center gap-4 px-5 py-4"><div className="flex min-w-0 flex-1 items-center gap-3"><div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Clock3 className="size-5" /></div><div className="min-w-0"><p className="truncate font-medium">{task.name}</p><p className="text-sm text-muted-foreground">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(new Date(`${task.date.slice(0, 10)}T12:00:00`))} às {task.time}</p>{task.notes ? <p className="mt-1 truncate text-xs text-muted-foreground">{task.notes}</p> : null}</div></div><select aria-label={`Status de ${task.name}`} value={task.status} onChange={(event) => status(task.id, event.target.value as AgendaStatus)} className="h-8 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:ring-2 focus:ring-ring/40">{STATUS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><Button type="button" variant="ghost" size="icon" onClick={() => setForm({ ...task, imageFile: null, notes: task.notes ?? "" })} aria-label="Editar tarefa"><Pencil className="size-4" /></Button><Button type="button" variant="ghost" size="icon" onClick={() => remove(task.id)} aria-label="Excluir tarefa"><Trash2 className="size-4" /></Button></article>)}</div>}
-      </section>}
+      </> : <AgendaListing
+        tasks={allTasks}
+        onStatusChange={status}
+        onEdit={(task) => setForm({ ...task, imageFile: null, notes: task.notes ?? "" })}
+        onDelete={remove}
+      />}
     </div>
     {form ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true"><form onSubmit={submit} className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-xl"><div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="font-semibold">{form.id ? "Editar tarefa" : "Nova tarefa"}</h2><p className="text-xs text-muted-foreground">Preencha os dados da produção.</p></div><button type="button" onClick={() => setForm(null)} aria-label="Fechar"><X className="size-5" /></button></div><div className="grid gap-4 p-5 sm:grid-cols-2"><label className="space-y-1.5 sm:col-span-2"><span className="text-sm font-medium">Nome do item</span><input autoFocus required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40" placeholder="Ex.: Suporte de parede" /></label><label className="space-y-1.5"><span className="text-sm font-medium">Dia</span><input type="date" required value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40" /></label><label className="space-y-1.5"><span className="text-sm font-medium">Horário</span><input type="time" required value={form.time} onChange={(event) => setForm({ ...form, time: event.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40" /></label><label className="space-y-1.5"><span className="text-sm font-medium">Status</span><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as AgendaStatus })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40">{STATUS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><label className="space-y-1.5"><span className="text-sm font-medium">Imagem <span className="font-normal text-muted-foreground">(opcional)</span></span><span className="flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm text-muted-foreground"><ImagePlus className="size-4" /><input type="file" accept="image/*" onChange={image} className="min-w-0 text-xs" /></span></label><label className="space-y-1.5 sm:col-span-2"><span className="text-sm font-medium">Observação <span className="font-normal text-muted-foreground">(opcional)</span></span><textarea rows={3} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/40" placeholder="Detalhes da produção..." /></label></div><div className="flex justify-end gap-2 border-t border-border px-5 py-4"><Button type="button" variant="outline" onClick={() => setForm(null)}>Cancelar</Button><Button type="submit" disabled={isPending}>Salvar</Button></div></form></div> : null}
   </main>

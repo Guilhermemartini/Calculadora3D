@@ -2,12 +2,16 @@
 
 import { cn } from "@/lib/utils"
 import { authClient } from "@/lib/auth-client"
-import { Boxes, Calculator, CalendarDays, FileText, Layers, Link2, Menu, StickyNote } from "lucide-react"
+import { getCurrentAccess } from "@/app/actions/session-access"
+import { Boxes, Calculator, CalendarDays, FileText, Layers, Link2, Menu, ShieldCheck, StickyNote, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { type ReactNode, useEffect, useState } from "react"
+import useSWR from "swr"
 
-const NAV = [
+type NavItem = { href: string; label: string; icon: LucideIcon }
+
+const NAV: NavItem[] = [
   { href: "/", label: "Calculadora", icon: Calculator },
   { href: "/estoque", label: "Estoque de Filamentos", icon: Layers },
   { href: "/agenda", label: "Agenda", icon: CalendarDays },
@@ -16,7 +20,9 @@ const NAV = [
   { href: "/notas", label: "Notas", icon: StickyNote },
 ]
 
-function NavContent({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+const ADMIN_NAV_ITEM: NavItem = { href: "/acessos", label: "Acessos", icon: ShieldCheck }
+
+function NavContent({ items, pathname, onNavigate }: { items: NavItem[]; pathname: string; onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-3 border-b border-border px-5 py-5">
@@ -30,7 +36,7 @@ function NavContent({ pathname, onNavigate }: { pathname: string; onNavigate?: (
       </div>
 
       <nav className="flex flex-1 flex-col gap-1 p-3">
-        {NAV.map((item) => {
+        {items.map((item) => {
           const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`))
           const Icon = item.icon
           return (
@@ -62,6 +68,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { data: session, isPending, error } = authClient.useSession()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const { data: access } = useSWR("current-access", getCurrentAccess)
+  const navItems = access?.isAdmin ? [...NAV, ADMIN_NAV_ITEM] : NAV
 
   useEffect(() => {
     if (!isPending && !error && !session) {
@@ -87,7 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-svh">
       {/* Sidebar fixa - desktop */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-border bg-card lg:block">
-        <NavContent pathname={pathname} />
+        <NavContent items={navItems} pathname={pathname} />
       </aside>
 
       {/* Drawer - mobile */}
@@ -99,7 +107,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClick={() => setMobileOpen(false)}
           />
           <aside className="absolute inset-y-0 left-0 w-64 border-r border-border bg-card shadow-lg">
-            <NavContent pathname={pathname} onNavigate={() => setMobileOpen(false)} />
+            <NavContent items={navItems} pathname={pathname} onNavigate={() => setMobileOpen(false)} />
           </aside>
         </div>
       ) : null}

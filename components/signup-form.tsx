@@ -44,7 +44,7 @@ export function SignupForm() {
         return
       }
 
-      router.replace("/login?reason=account-created")
+      router.replace("/aguardando-aprovacao")
       router.refresh()
     } catch {
       setError("Não foi possível criar a conta agora. Tente novamente.")

@@ -24,9 +24,16 @@ async function main() {
     const created = await auth.api.signUpEmail({ body: { name: accountName!, email: email!, password: password! } })
     if (!created.user?.id) throw new Error("The account could not be created.")
 
+    await authDatabase.query(
+      `INSERT INTO auth.user_access (user_id, status, is_admin)
+       VALUES ($1, 'approved', false)
+       ON CONFLICT (user_id) DO UPDATE SET status = 'approved', status_changed_at = now()`,
+      [created.user.id],
+    )
+
     if (grantLegacy) {
       await authDatabase.query(
-        `INSERT INTO legacy_data_access (user_id, module_key)
+        `INSERT INTO auth.legacy_data_access (user_id, module_key)
          SELECT $1, module_key
          FROM unnest(ARRAY['calculator', 'filaments', 'agenda', 'shortcuts', 'budgets']::text[]) AS module_key
          ON CONFLICT (user_id, module_key) DO NOTHING`,

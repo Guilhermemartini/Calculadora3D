@@ -76,6 +76,19 @@ export const auth = betterAuth({
     expiresIn: 60 * 60 * 12,
     updateAge: 60 * 60,
   },
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          await authPool.query(
+            `INSERT INTO auth.user_access (user_id, status) VALUES ($1, 'pending')
+             ON CONFLICT (user_id) DO NOTHING`,
+            [user.id],
+          )
+        },
+      },
+    },
+  },
   ...(process.env.NODE_ENV === "development"
     ? {
         advanced: {

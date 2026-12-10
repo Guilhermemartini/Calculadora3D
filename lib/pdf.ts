@@ -7,15 +7,18 @@ import {
   formatBRL,
   formatPercent,
 } from "@/lib/calc"
+import { formatPhoneForDisplay } from "@/lib/phone"
 import { formatIsoDate, type QuoteDocumentData } from "@/lib/quote-details"
 
 type RGB = [number, number, number]
 
-const COLOR_PRIMARY: RGB = [217, 119, 66]
-const COLOR_TEXT: RGB = [38, 38, 40]
-const COLOR_MUTED: RGB = [110, 110, 115]
-const COLOR_LINE: RGB = [225, 222, 218]
-const COLOR_WHITE: RGB = [255, 255, 255]
+// Cores do tema escuro de app/globals.css, convertidas de oklch para sRGB.
+const COLOR_BACKGROUND: RGB = [15, 14, 13]
+const COLOR_PRIMARY: RGB = [255, 110, 29]
+const COLOR_TEXT: RGB = [245, 244, 242]
+const COLOR_MUTED: RGB = [161, 161, 161]
+const COLOR_LINE: RGB = [48, 47, 46]
+const COLOR_ON_PRIMARY: RGB = [22, 19, 16]
 
 const MARGIN_X = 16
 const HEADER_TOP = 16
@@ -54,6 +57,12 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
   const budgetName = quote.budgetName.trim()
   let y = 0
 
+  const paintPageBackground = () => {
+    doc.setFillColor(...COLOR_BACKGROUND)
+    doc.rect(0, 0, pageWidth, pageHeight, "F")
+  }
+  paintPageBackground()
+
   const setFont = (style: "normal" | "bold" | "italic", size: number, color: RGB = COLOR_TEXT) => {
     doc.setFont("helvetica", style)
     doc.setFontSize(size)
@@ -63,6 +72,7 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
   const ensureSpace = (height: number) => {
     if (y + height <= contentBottom) return
     doc.addPage()
+    paintPageBackground()
     y = PAGE_TOP
   }
 
@@ -150,7 +160,7 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
   // Dados do cliente (somente campos preenchidos)
   const customerRows: Row[] = []
   if (customer.name.trim()) customerRows.push({ label: "Nome", value: customer.name.trim() })
-  if (customer.phone.trim()) customerRows.push({ label: "Telefone / WhatsApp", value: customer.phone.trim() })
+  if (customer.phone.trim()) customerRows.push({ label: "Telefone / WhatsApp", value: formatPhoneForDisplay(customer.phone) })
   if (customer.deliveryDate) customerRows.push({ label: "Data prevista de entrega", value: formatIsoDate(customer.deliveryDate) })
   if (customer.deliveryTime) customerRows.push({ label: "Horário de entrega", value: customer.deliveryTime })
   if (customerRows.length) {
@@ -202,9 +212,9 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
   y += 2
   doc.setFillColor(...COLOR_PRIMARY)
   doc.roundedRect(MARGIN_X, y, contentWidth, 18, 3, 3, "F")
-  setFont("normal", 11, COLOR_WHITE)
+  setFont("normal", 11, COLOR_ON_PRIMARY)
   doc.text("Valor total", MARGIN_X + 6, y + 11)
-  setFont("bold", 18, COLOR_WHITE)
+  setFont("bold", 18, COLOR_ON_PRIMARY)
   doc.text(formatBRL(result.final), pageWidth - MARGIN_X - 6, y + 12, { align: "right" })
   y += 26
 
@@ -224,7 +234,7 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
   // Rodapé com dados comerciais da empresa, em todas as páginas
   const footerItems = [
     company.companyName.trim(),
-    company.whatsapp.trim() ? `WhatsApp: ${company.whatsapp.trim()}` : "",
+    company.whatsapp.trim() ? `WhatsApp: ${formatPhoneForDisplay(company.whatsapp)}` : "",
     company.instagram.trim() ? `Instagram: ${company.instagram.trim()}` : "",
     company.email.trim(),
   ].filter(Boolean)

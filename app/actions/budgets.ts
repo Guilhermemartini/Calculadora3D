@@ -5,6 +5,7 @@ import { requireLegacyDataAccess } from '@/lib/authz'
 import { del } from '@vercel/blob'
 import { sql } from 'drizzle-orm'
 import type { CommercialDetails, CustomerDetails } from '@/lib/quote-details'
+import { formatPhone, formatPhoneForDisplay, phoneValidationMessage } from '@/lib/phone'
 
 export type Budget = {
   id: string
@@ -55,7 +56,7 @@ function map(row: Record<string, unknown>): Budget {
     distanceKm: Number(row.distance_km), vehicle: row.vehicle ? String(row.vehicle) : null, freightValue: Number(row.freight_value), totalValue: Number(row.total_value),
     customer: {
       name: text(row.customer_name, 120),
-      phone: text(row.customer_phone, 40),
+      phone: formatPhoneForDisplay(text(row.customer_phone, 40)),
       deliveryDate: text(row.delivery_date_text, 10),
       deliveryTime: text(row.delivery_time, 5),
     },
@@ -74,9 +75,11 @@ function map(row: Record<string, unknown>): Budget {
 }
 
 function budgetDetails(input: BudgetSaveInput) {
+  const phoneError = phoneValidationMessage(input.customer.phone)
+  if (phoneError) throw new Error(phoneError)
   return {
     customerName: nullable(text(input.customer.name, 120)),
-    customerPhone: nullable(text(input.customer.phone, 40)),
+    customerPhone: nullable(formatPhone(text(input.customer.phone, 40))),
     deliveryDate: DATE_PATTERN.test(input.customer.deliveryDate) ? input.customer.deliveryDate : null,
     deliveryTime: TIME_PATTERN.test(input.customer.deliveryTime) ? input.customer.deliveryTime : null,
     productDescription: nullable(text(input.commercial.productDescription, 2000)),

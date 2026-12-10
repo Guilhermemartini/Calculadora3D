@@ -4,11 +4,13 @@ import { getCalculatorSettings, saveCalculatorSettings, type CalculatorSettings 
 import { saveBudget, type Budget } from "@/app/actions/budgets"
 import { AdvancedParamsSection } from "@/components/advanced-params"
 import { Field, NumberInput, Select, Switch } from "@/components/form-controls"
+import { PhoneInput } from "@/components/phone-input"
 import { PriceAdjustmentFields } from "@/components/price-adjustment-fields"
 import { QuoteDialog } from "@/components/quote-dialog"
 import { SummaryPanel } from "@/components/summary-panel"
 import { Button } from "@/components/ui/button"
 import { createBudgetSnapshot, readBudgetCalculatorData } from "@/lib/budget-snapshot"
+import { phoneValidationMessage } from "@/lib/phone"
 import {
   EMPTY_COMMERCIAL,
   EMPTY_CUSTOMER,
@@ -206,9 +208,14 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
     company,
   }
   const filamentOnly = input.filamentOnly
+  const customerPhoneError = phoneValidationMessage(customer.phone)
 
   async function handleSaveBudget() {
     if (!budgetName.trim() || savingBudget) return
+    if (customerPhoneError) {
+      setBudgetError(customerPhoneError)
+      return
+    }
     if (stlFile && !stlFile.name.toLowerCase().endsWith(".stl")) {
       setBudgetError("Selecione um arquivo com extensão .stl.")
       return
@@ -282,7 +289,7 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
           <div className="mb-4 flex items-center gap-2.5"><User className="size-4 text-primary" /><h2 className="text-base font-semibold">Dados do cliente</h2></div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Nome do cliente" htmlFor="customer-name"><input id="customer-name" value={customer.name} onChange={(e) => updateCustomer("name", e.target.value)} placeholder="Opcional" className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
-            <Field label="Telefone / WhatsApp" htmlFor="customer-phone"><input id="customer-phone" type="tel" value={customer.phone} onChange={(e) => updateCustomer("phone", e.target.value)} placeholder="(00) 00000-0000" className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
+            <Field label="Telefone / WhatsApp" htmlFor="customer-phone"><PhoneInput id="customer-phone" value={customer.phone} onValueChange={(value) => updateCustomer("phone", value)} aria-invalid={Boolean(customerPhoneError)} />{customerPhoneError ? <p className="mt-1.5 text-xs text-destructive">{customerPhoneError}</p> : null}</Field>
             <Field label="Data de entrega" htmlFor="delivery-date"><input id="delivery-date" type="date" value={customer.deliveryDate} onChange={(e) => updateCustomer("deliveryDate", e.target.value)} className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
             <Field label="Horário de entrega" htmlFor="delivery-time"><input id="delivery-time" type="time" value={customer.deliveryTime} onChange={(e) => updateCustomer("deliveryTime", e.target.value)} className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
           </div>

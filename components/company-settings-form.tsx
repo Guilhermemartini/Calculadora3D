@@ -1,6 +1,7 @@
 "use client"
 
 import { saveCompanySettings } from "@/app/actions/company-settings"
+import { PhoneInput } from "@/components/phone-input"
 import { Button } from "@/components/ui/button"
 import type { CompanyInfo } from "@/lib/quote-details"
 import { ImagePlus, Save } from "lucide-react"
@@ -70,7 +71,7 @@ export function CompanySettingsForm({ initialSettings }: { initialSettings: Comp
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-medium">WhatsApp</span>
-          <input type="tel" className={INPUT_CLASS} value={settings.whatsapp} onChange={(event) => update("whatsapp", event.target.value)} maxLength={30} placeholder="(00) 00000-0000" />
+          <PhoneInput value={settings.whatsapp} onValueChange={(value) => update("whatsapp", value)} />
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-medium">Instagram</span>

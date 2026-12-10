@@ -3,6 +3,7 @@
 import { db } from '@/lib/db'
 import { requireLegacyDataAccess } from '@/lib/authz'
 import { EMPTY_COMPANY, type CompanyInfo } from '@/lib/quote-details'
+import { formatPhone, formatPhoneForDisplay, phoneValidationMessage } from '@/lib/phone'
 import { sql } from 'drizzle-orm'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -20,7 +21,7 @@ export async function getCompanySettings(): Promise<CompanyInfo> {
   if (!row) return EMPTY_COMPANY
   return {
     companyName: text(row.company_name),
-    whatsapp: text(row.whatsapp),
+    whatsapp: formatPhoneForDisplay(text(row.whatsapp)),
     instagram: text(row.instagram),
     email: text(row.email),
     logoData: row.logo_data ? String(row.logo_data) : null,
@@ -30,7 +31,9 @@ export async function getCompanySettings(): Promise<CompanyInfo> {
 export async function saveCompanySettings(input: CompanyInfo) {
   const user = await requireLegacyDataAccess('budgets')
   const companyName = input.companyName.trim().slice(0, 120)
-  const whatsapp = input.whatsapp.trim().slice(0, 30)
+  const whatsapp = formatPhone(input.whatsapp)
+  const whatsappError = phoneValidationMessage(whatsapp)
+  if (whatsappError) throw new Error(whatsappError)
   const instagram = input.instagram.trim().slice(0, 60)
   const email = input.email.trim().slice(0, 120)
   if (email && !EMAIL_PATTERN.test(email)) throw new Error('Informe um e-mail válido.')

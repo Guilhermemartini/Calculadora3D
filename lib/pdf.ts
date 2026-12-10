@@ -1,14 +1,8 @@
 import { jsPDF } from "jspdf"
-import {
-  type AdjustmentType,
-  type CalculationResult,
-  type CalculatorInput,
-  FINISHING_LABELS,
-  formatBRL,
-  formatPercent,
-} from "@/lib/calc"
+import type { CalculationResult, CalculatorInput } from "@/lib/calc"
 import { formatPhoneForDisplay } from "@/lib/phone"
-import { formatIsoDate, type QuoteDocumentData } from "@/lib/quote-details"
+import type { QuoteDocumentData } from "@/lib/quote-details"
+import { buildQuoteDocumentModel, type QuoteField, type QuoteValueField } from "@/lib/quote-document"
 
 type RGB = [number, number, number]
 
@@ -26,8 +20,6 @@ const PAGE_TOP = 20
 const LINE_HEIGHT = 5
 const ROW_MIN_HEIGHT = 7
 
-type Row = { label: string; value: string }
-
 function slugify(value: string): string {
   return value
     .normalize("NFD")
@@ -41,11 +33,6 @@ function imageFormat(dataUrl: string): "PNG" | "JPEG" {
   return dataUrl.startsWith("data:image/png") ? "PNG" : "JPEG"
 }
 
-// Preço de venda antes do desconto e do acréscimo, na mesma base usada pelo cálculo.
-function commercialSubtotal(result: CalculationResult): number {
-  return result.subtotal + result.profit + result.urgencyAmount
-}
-
 export function generateQuotePDF(input: CalculatorInput, result: CalculationResult, quote: QuoteDocumentData) {
   const doc = new jsPDF({ unit: "mm", format: "a4" })
   const pageWidth = doc.internal.pageSize.getWidth()
@@ -53,8 +40,9 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
   const contentWidth = pageWidth - MARGIN_X * 2
   const contentBottom = pageHeight - 34
   const now = new Date()
-  const { company, customer, commercial } = quote
+  const { company } = quote
   const budgetName = quote.budgetName.trim()
+  const model = buildQuoteDocumentModel(input, result, quote)
   let y = 0
 
   const paintPageBackground = () => {
@@ -87,7 +75,7 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
     y += 6
   }
 
-  const rows = (items: Row[]) => {
+  const rows = (items: QuoteField[]) => {
     for (const item of items) {
       setFont("normal", 10, COLOR_TEXT)
       const valueLines = doc.splitTextToSize(item.value, contentWidth * 0.6)
@@ -115,19 +103,19 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
     y += 3
   }
 
-  // Observação posicionada logo abaixo do ajuste a que se refere.
-  const adjustment = (label: string, sign: "+" | "-", amount: number, type: AdjustmentType, value: number, note: string) => {
-    const percentText = type === "percent" ? ` (${formatPercent(value)}%)` : ""
-    rows([{ label: `${label}${percentText}`, value: `${sign} ${formatBRL(amount)}` }])
-    const trimmedNote = note.trim()
-    if (!trimmedNote) return
-    setFont("italic", 9, COLOR_MUTED)
-    for (const line of doc.splitTextToSize(trimmedNote, contentWidth - 6)) {
-      ensureSpace(LINE_HEIGHT)
-      doc.text(line, MARGIN_X + 6, y)
-      y += 4.5
+  // Observação posicionada logo abaixo do valor a que se refere.
+  const valueRows = (items: QuoteValueField[]) => {
+    for (const item of items) {
+      rows([item])
+      if (!item.note) continue
+      setFont("italic", 9, COLOR_MUTED)
+      for (const line of doc.splitTextToSize(item.note, contentWidth - 6)) {
+        ensureSpace(LINE_HEIGHT)
+        doc.text(line, MARGIN_X + 6, y)
+        y += 4.5
+      }
+      y += 2
     }
-    y += 2
   }
 
   // Cabeçalho
@@ -158,54 +146,24 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
   y += 10
 
   // Dados do cliente (somente campos preenchidos)
-  const customerRows: Row[] = []
-  if (customer.name.trim()) customerRows.push({ label: "Nome", value: customer.name.trim() })
-  if (customer.phone.trim()) customerRows.push({ label: "Telefone / WhatsApp", value: formatPhoneForDisplay(customer.phone) })
-  if (customer.deliveryDate) customerRows.push({ label: "Data prevista de entrega", value: formatIsoDate(customer.deliveryDate) })
-  if (customer.deliveryTime) customerRows.push({ label: "Horário de entrega", value: customer.deliveryTime })
-  if (customerRows.length) {
+  if (model.customer.length) {
     sectionTitle("Dados do cliente")
-    rows(customerRows)
+    rows(model.customer)
     y += 4
   }
 
   // Produto
   sectionTitle("Produto")
-  const productRows: Row[] = []
-  if (budgetName) productRows.push({ label: "Produto", value: budgetName })
-  productRows.push({ label: "Quantidade", value: `${input.quantity} peça(s)` })
-  if (commercial.productColor.trim()) productRows.push({ label: "Cor", value: commercial.productColor.trim() })
-  if (commercial.productDimensions.trim()) productRows.push({ label: "Dimensões", value: commercial.productDimensions.trim() })
-  if (!input.filamentOnly && input.finishing !== "none") productRows.push({ label: "Acabamento", value: FINISHING_LABELS[input.finishing] })
-  if (commercial.showMaterialInPdf && input.material) productRows.push({ label: "Material", value: input.material })
-  rows(productRows)
-  if (commercial.productDescription.trim()) {
+  rows(model.product)
+  if (model.productDescription) {
     y += 2
-    paragraph("Descrição", commercial.productDescription.trim())
+    paragraph("Descrição", model.productDescription)
   }
   y += 4
 
   // Valores comerciais
   sectionTitle("Valores")
-  const subtotal = commercialSubtotal(result)
-  const valueRows: Row[] = []
-  if (input.quantity > 1) valueRows.push({ label: "Valor unitário", value: formatBRL(result.finalPerPiece) })
-  valueRows.push({ label: "Subtotal comercial", value: formatBRL(subtotal) })
-  rows(valueRows)
-
-  if (result.surchargeAmount > 0) {
-    adjustment("Acréscimo", "+", result.surchargeAmount, input.surchargeType, input.surchargeValue, input.surchargeNote)
-  }
-  if (result.discountAmount > 0) {
-    adjustment("Desconto", "-", result.discountAmount, input.discountType, input.discountValue, input.discountNote)
-  }
-  const roundingDifference = result.final - (subtotal + result.surchargeAmount - result.discountAmount)
-  if (Math.abs(roundingDifference) >= 0.005) {
-    rows([{
-      label: "Arredondamento",
-      value: `${roundingDifference > 0 ? "+" : "-"} ${formatBRL(Math.abs(roundingDifference))}`,
-    }])
-  }
+  valueRows(model.values)
 
   // Destaque do valor total
   ensureSpace(26)
@@ -215,19 +173,16 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
   setFont("normal", 11, COLOR_ON_PRIMARY)
   doc.text("Valor total", MARGIN_X + 6, y + 11)
   setFont("bold", 18, COLOR_ON_PRIMARY)
-  doc.text(formatBRL(result.final), pageWidth - MARGIN_X - 6, y + 12, { align: "right" })
+  doc.text(model.total, pageWidth - MARGIN_X - 6, y + 12, { align: "right" })
   y += 26
 
   // Condições comerciais
-  const conditionRows: Row[] = []
-  if (commercial.validity.trim()) conditionRows.push({ label: "Validade do orçamento", value: commercial.validity.trim() })
-  if (commercial.paymentTerms.trim()) conditionRows.push({ label: "Forma de pagamento", value: commercial.paymentTerms.trim() })
-  if (conditionRows.length || commercial.commercialNotes.trim()) {
+  if (model.conditions.length || model.commercialNotes) {
     sectionTitle("Condições comerciais")
-    rows(conditionRows)
-    if (commercial.commercialNotes.trim()) {
-      if (conditionRows.length) y += 2
-      paragraph("Observações", commercial.commercialNotes.trim())
+    rows(model.conditions)
+    if (model.commercialNotes) {
+      if (model.conditions.length) y += 2
+      paragraph("Observações", model.commercialNotes)
     }
   }
 

@@ -18,6 +18,7 @@ import {
   type CompanyInfo,
   type CustomerDetails,
   type QuoteDocumentData,
+  sanitizeValidityDays,
 } from "@/lib/quote-details"
 import { upload as uploadToBlob } from "@vercel/blob/client"
 import {
@@ -453,7 +454,7 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
             <div className="sm:col-span-2"><Field label="Descrição do produto" htmlFor="product-description"><textarea id="product-description" rows={3} value={commercial.productDescription} onChange={(e) => updateCommercial("productDescription", e.target.value)} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field></div>
             <Field label="Cor" htmlFor="product-color"><input id="product-color" value={commercial.productColor} onChange={(e) => updateCommercial("productColor", e.target.value)} className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
             <Field label="Dimensões" htmlFor="product-dimensions"><input id="product-dimensions" value={commercial.productDimensions} onChange={(e) => updateCommercial("productDimensions", e.target.value)} placeholder="Ex.: 10 x 5 x 2 cm" className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
-            <Field label="Validade do orçamento" htmlFor="validity"><input id="validity" value={commercial.validity} onChange={(e) => updateCommercial("validity", e.target.value)} placeholder="Ex.: 7 dias" className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
+            <Field label="Validade do orçamento (dias)" htmlFor="validity"><div className="relative"><input id="validity" type="text" inputMode="numeric" autoComplete="off" value={commercial.validity} onChange={(e) => updateCommercial("validity", sanitizeValidityDays(e.target.value))} placeholder="Opcional" className="h-10 w-full rounded-xl border border-input bg-background pl-3 pr-14 text-sm outline-none focus:ring-3 focus:ring-ring/40" /><span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">dias</span></div></Field>
             <Field label="Forma de pagamento" htmlFor="payment-terms"><input id="payment-terms" value={commercial.paymentTerms} onChange={(e) => updateCommercial("paymentTerms", e.target.value)} placeholder="Ex.: Pix ou 50% de entrada" className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
             <div className="sm:col-span-2"><Field label="Observações comerciais" htmlFor="commercial-notes"><textarea id="commercial-notes" rows={3} value={commercial.commercialNotes} onChange={(e) => updateCommercial("commercialNotes", e.target.value)} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field></div>
             <label htmlFor="show-material" className="flex items-start gap-3 text-sm sm:col-span-2">

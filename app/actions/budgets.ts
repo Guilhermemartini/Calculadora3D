@@ -4,7 +4,7 @@ import { db } from '@/lib/db'
 import { requireLegacyDataAccess } from '@/lib/authz'
 import { del } from '@vercel/blob'
 import { sql } from 'drizzle-orm'
-import type { CommercialDetails, CustomerDetails } from '@/lib/quote-details'
+import { normalizeValidityDays, type CommercialDetails, type CustomerDetails } from '@/lib/quote-details'
 import { formatPhone, formatPhoneForDisplay, phoneValidationMessage } from '@/lib/phone'
 
 export type Budget = {
@@ -64,7 +64,7 @@ function map(row: Record<string, unknown>): Budget {
       productDescription: text(row.product_description, 2000),
       productColor: text(row.product_color, 120),
       productDimensions: text(row.product_dimensions, 120),
-      validity: text(row.validity, 120),
+      validity: normalizeValidityDays(text(row.validity, 120)),
       paymentTerms: text(row.payment_terms, 500),
       commercialNotes: text(row.commercial_notes, 2000),
       showMaterialInPdf: Boolean(row.show_material_in_pdf),
@@ -85,7 +85,7 @@ function budgetDetails(input: BudgetSaveInput) {
     productDescription: nullable(text(input.commercial.productDescription, 2000)),
     productColor: nullable(text(input.commercial.productColor, 120)),
     productDimensions: nullable(text(input.commercial.productDimensions, 120)),
-    validity: nullable(text(input.commercial.validity, 120)),
+    validity: nullable(normalizeValidityDays(text(input.commercial.validity, 120))),
     paymentTerms: nullable(text(input.commercial.paymentTerms, 500)),
     commercialNotes: nullable(text(input.commercial.commercialNotes, 2000)),
     showMaterialInPdf: input.commercial.showMaterialInPdf === true,

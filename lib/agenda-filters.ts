@@ -13,7 +13,7 @@ export const PERIOD_OPTIONS: Array<{ value: PeriodFilter; label: string }> = [
   { value: "personalizado", label: "Período personalizado" },
 ]
 
-function toLocalDateKey(date: Date) {
+export function toLocalDateKey(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, "0")
   const day = String(date.getDate()).padStart(2, "0")
   return `${date.getFullYear()}-${month}-${day}`

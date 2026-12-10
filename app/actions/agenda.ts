@@ -14,7 +14,7 @@ export type AgendaTask = {
   time: string
   status: AgendaStatus
   notes: string | null
-  createdAt: string
+  createdAt: string | null
   updatedAt: string
 }
 
@@ -27,7 +27,7 @@ function map(row: Record<string, unknown>): AgendaTask {
     time: String(row.task_time),
     status: String(row.status) as AgendaStatus,
     notes: row.notes ? String(row.notes) : null,
-    createdAt: String(row.created_at),
+    createdAt: row.created_at ? new Date(row.created_at as string | Date).toISOString() : null,
     updatedAt: String(row.updated_at),
   }
 }

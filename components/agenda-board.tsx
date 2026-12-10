@@ -5,6 +5,7 @@ import {
   deleteAgendaTask,
   listAgendaTasks,
   listAllAgendaTasks,
+  createAgendaTaskFromBudget,
   saveAgendaTask,
   updateAgendaTaskStatus,
   type AgendaStatus,
@@ -24,20 +25,25 @@ const STATUS: Array<{ value: AgendaStatus; label: string }> = [
   { value: "concluido", label: "Concluído" },
 ]
 
-type FormState = { id: string; date: string; name: string; imageData: string | null; imageFile: File | null; time: string; status: AgendaStatus; notes: string; createdAt: string | null }
+type FormState = { id: string; date: string; name: string; customerName: string; imageData: string | null; imageFile: File | null; time: string; status: AgendaStatus; notes: string; createdAt: string | null; budgetId: string | null }
+
+export type AgendaBudgetDraft = { budgetId: string; name: string; customerName: string; date: string; time: string }
 
 function dateKey(date: Date) { return date.toISOString().slice(0, 10) }
 function startOfWeek(date: Date) { const d = new Date(date); const day = d.getDay(); d.setDate(d.getDate() - (day === 0 ? 6 : day - 1)); d.setHours(12); return d }
 function addDays(date: Date, amount: number) { const d = new Date(date); d.setDate(d.getDate() + amount); return d }
 function formatDay(date: Date) { return new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" }).format(date).replace(/^./, (c) => c.toUpperCase()) }
-function emptyForm(date: string): FormState { return { id: "", date, name: "", imageData: null, imageFile: null, time: "09:00", status: "a_fazer", notes: "", createdAt: null } }
+function emptyForm(date: string): FormState { return { id: "", date, name: "", customerName: "", imageData: null, imageFile: null, time: "09:00", status: "a_fazer", notes: "", createdAt: null, budgetId: null } }
+function formFromTask(task: AgendaTask): FormState { return { id: task.id, date: task.date.slice(0, 10), name: task.name, customerName: task.customerName ?? "", imageData: task.imageData, imageFile: null, time: task.time, status: task.status, notes: task.notes ?? "", createdAt: task.createdAt, budgetId: task.budgetId } }
+// Horário e data ficam vazios quando o orçamento não os informou, para o usuário preencher no formulário.
+function formFromBudgetDraft(draft: AgendaBudgetDraft): FormState { return { id: "", date: draft.date, name: draft.name, customerName: draft.customerName, imageData: null, imageFile: null, time: draft.time, status: "a_fazer", notes: "", createdAt: null, budgetId: draft.budgetId } }
 const HOURS = Array.from({ length: 24 }, (_, index) => index)
 
-export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemorativeDates }: { userId: string; initialTasks: AgendaTask[]; initialWeek: string; initialCommemorativeDates: CommemorativeDate[] }) {
+export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemorativeDates, budgetDraft, focusTask }: { userId: string; initialTasks: AgendaTask[]; initialWeek: string; initialCommemorativeDates: CommemorativeDate[]; budgetDraft: AgendaBudgetDraft | null; focusTask: AgendaTask | null }) {
   const [week, setWeek] = useState(() => new Date(`${initialWeek}T12:00:00`))
   const [tasks, setTasks] = useState(initialTasks)
   const [allTasks, setAllTasks] = useState(initialTasks)
-  const [form, setForm] = useState<FormState | null>(null)
+  const [form, setForm] = useState<FormState | null>(() => (budgetDraft ? formFromBudgetDraft(budgetDraft) : focusTask ? formFromTask(focusTask) : null))
   const [view, setView] = useState<"agenda" | "listagem" | "datas">("agenda")
   const [selectedDate, setSelectedDate] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("todos")
@@ -87,12 +93,24 @@ export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemor
         id: form.id || crypto.randomUUID(),
         date: form.date,
         name: form.name.trim(),
+        customerName: form.customerName.trim() || null,
         imageData,
         time: form.time,
         status: form.status,
         notes: form.notes.trim() || null,
       }
-      startTransition(async () => { await saveAgendaTask(payload); setForm(null); reload() })
+      const budgetId = form.budgetId
+      const isNewTask = !form.id
+      startTransition(async () => {
+        try {
+          if (budgetId && isNewTask) await createAgendaTaskFromBudget({ ...payload, budgetId })
+          else await saveAgendaTask(payload)
+          setForm(null)
+          reload()
+        } catch (error) {
+          setUploadError(error instanceof Error ? error.message : "Não foi possível salvar a tarefa.")
+        }
+      })
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : "Não foi possível salvar a tarefa.")
     } finally { setIsSaving(false) }
@@ -174,7 +192,7 @@ export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemor
                 const hourTasks = visibleTasks.filter((task) => task.date.slice(0, 10) === key && Number(task.time.slice(0, 2)) === hour)
                 return <div key={hour} style={{ height: rowHeight(hour) }} className="group relative border-b border-border p-1.5 hover:bg-muted/30">
                   <button type="button" onClick={() => setForm(emptyForm(`${key}`))} className="absolute right-1 top-1 hidden rounded-md p-1 text-muted-foreground hover:bg-primary/10 hover:text-primary group-hover:block" aria-label={`Adicionar agendamento em ${key} às ${hour}:00`}><Plus className="size-3.5" /></button>
-                  <div className="flex flex-col gap-1">{hourTasks.map((task) => <article key={task.id} className={`rounded-lg border p-2 shadow-sm ${getDeliveryTone(task, now).surface}`}><div className="flex items-start gap-1.5"><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-foreground">{task.name}</p><p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground"><Clock3 className="size-3" />{task.time}</p></div><button type="button" className="rounded p-0.5 text-muted-foreground hover:text-foreground" onClick={() => setForm({ ...task, imageFile: null, notes: task.notes ?? "" })} aria-label="Editar tarefa"><Pencil className="size-3" /></button></div><div className="mt-1.5 flex items-center gap-1"><select aria-label={`Status de ${task.name}`} value={task.status} onChange={(event) => status(task.id, event.target.value as AgendaStatus)} className="h-6 min-w-0 flex-1 rounded border border-border bg-card px-1 text-[10px] outline-none focus:ring-2 focus:ring-ring/40">{STATUS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><button type="button" className="rounded p-1 text-muted-foreground hover:text-destructive" onClick={() => remove(task.id)} aria-label="Excluir tarefa"><Trash2 className="size-3" /></button></div></article>)}</div>
+                  <div className="flex flex-col gap-1">{hourTasks.map((task) => <article key={task.id} className={`rounded-lg border p-2 shadow-sm ${getDeliveryTone(task, now).surface}`}><div className="flex items-start gap-1.5"><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-foreground">{task.name}</p><p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground"><Clock3 className="size-3" />{task.time}</p></div><button type="button" className="rounded p-0.5 text-muted-foreground hover:text-foreground" onClick={() => setForm(formFromTask(task))} aria-label="Editar tarefa"><Pencil className="size-3" /></button></div><div className="mt-1.5 flex items-center gap-1"><select aria-label={`Status de ${task.name}`} value={task.status} onChange={(event) => status(task.id, event.target.value as AgendaStatus)} className="h-6 min-w-0 flex-1 rounded border border-border bg-card px-1 text-[10px] outline-none focus:ring-2 focus:ring-ring/40">{STATUS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><button type="button" className="rounded p-1 text-muted-foreground hover:text-destructive" onClick={() => remove(task.id)} aria-label="Excluir tarefa"><Trash2 className="size-3" /></button></div></article>)}</div>
                 </div>
               })}</div>
             })}
@@ -185,10 +203,10 @@ export function AgendaBoard({ userId, initialTasks, initialWeek, initialCommemor
         tasks={allTasks}
         now={now}
         onStatusChange={status}
-        onEdit={(task) => setForm({ ...task, imageFile: null, notes: task.notes ?? "" })}
+        onEdit={(task) => setForm(formFromTask(task))}
         onDelete={remove}
       />}
     </div>
-    {form ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true"><form onSubmit={submit} className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-xl"><div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="font-semibold">{form.id ? "Editar tarefa" : "Nova tarefa"}</h2><p className="text-xs text-muted-foreground">Preencha os dados da produção.</p></div><button type="button" onClick={() => setForm(null)} aria-label="Fechar"><X className="size-5" /></button></div><div className="grid gap-4 p-5 sm:grid-cols-2"><label className="space-y-1.5 sm:col-span-2"><span className="text-sm font-medium">Nome do item</span><input autoFocus required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40" placeholder="Ex.: Suporte de parede" /></label><label className="space-y-1.5"><span className="text-sm font-medium">Data de entrega</span><input type="date" required value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40" /></label><label className="space-y-1.5"><span className="text-sm font-medium">Horário de entrega</span><input type="time" required value={form.time} onChange={(event) => setForm({ ...form, time: event.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40" /></label>{form.id ? <p className="text-xs text-muted-foreground sm:col-span-2">Criado em: {formatCreatedAt(form.createdAt)}</p> : null}<label className="space-y-1.5"><span className="text-sm font-medium">Status</span><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as AgendaStatus })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40">{STATUS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><label className="space-y-1.5"><span className="text-sm font-medium">Imagem <span className="font-normal text-muted-foreground">(opcional)</span></span><span className="flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm text-muted-foreground"><ImagePlus className="size-4" /><input type="file" accept="image/*" onChange={image} className="min-w-0 text-xs" /></span></label><label className="space-y-1.5 sm:col-span-2"><span className="text-sm font-medium">Observação <span className="font-normal text-muted-foreground">(opcional)</span></span><textarea rows={3} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/40" placeholder="Detalhes da produção..." /></label></div><div className="flex justify-end gap-2 border-t border-border px-5 py-4"><Button type="button" variant="outline" onClick={() => setForm(null)}>Cancelar</Button><Button type="submit" disabled={isPending}>Salvar</Button></div></form></div> : null}
+    {form ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true"><form onSubmit={submit} className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-xl"><div className="flex items-center justify-between border-b border-border px-5 py-4"><div><h2 className="font-semibold">{form.id ? "Editar tarefa" : "Nova tarefa"}</h2><p className="text-xs text-muted-foreground">Preencha os dados da produção.</p></div><button type="button" onClick={() => setForm(null)} aria-label="Fechar"><X className="size-5" /></button></div><div className="grid gap-4 p-5 sm:grid-cols-2"><label className="space-y-1.5 sm:col-span-2"><span className="text-sm font-medium">Nome do item</span><input autoFocus required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40" placeholder="Ex.: Suporte de parede" /></label><label className="space-y-1.5"><span className="text-sm font-medium">Data de entrega</span><input type="date" required value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40" /></label><label className="space-y-1.5"><span className="text-sm font-medium">Horário de entrega</span><input type="time" required value={form.time} onChange={(event) => setForm({ ...form, time: event.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40" /></label><label className="space-y-1.5 sm:col-span-2"><span className="text-sm font-medium">Nome do cliente <span className="text-xs font-normal text-muted-foreground">(opcional)</span></span><input value={form.customerName} onChange={(event) => setForm({ ...form, customerName: event.target.value })} placeholder="Ex.: Maria Silva" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40" /></label>{form.id ? <p className="text-xs text-muted-foreground sm:col-span-2">Criado em: {formatCreatedAt(form.createdAt)}</p> : null}<label className="space-y-1.5"><span className="text-sm font-medium">Status</span><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as AgendaStatus })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40">{STATUS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><label className="space-y-1.5"><span className="text-sm font-medium">Imagem <span className="font-normal text-muted-foreground">(opcional)</span></span><span className="flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm text-muted-foreground"><ImagePlus className="size-4" /><input type="file" accept="image/*" onChange={image} className="min-w-0 text-xs" /></span></label><label className="space-y-1.5 sm:col-span-2"><span className="text-sm font-medium">Observação <span className="font-normal text-muted-foreground">(opcional)</span></span><textarea rows={3} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/40" placeholder="Detalhes da produção..." /></label></div><div className="flex justify-end gap-2 border-t border-border px-5 py-4"><Button type="button" variant="outline" onClick={() => setForm(null)}>Cancelar</Button><Button type="submit" disabled={isPending}>Salvar</Button></div></form></div> : null}
   </main>
 }

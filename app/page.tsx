@@ -2,6 +2,7 @@ import { AppShell } from "@/components/app-shell"
 import { PricingCalculator } from "@/components/pricing-calculator"
 import { Boxes } from "lucide-react"
 import { getBudget } from "@/app/actions/budgets"
+import { getCompanySettings } from "@/app/actions/company-settings"
 import { requireLegacyPageAccess } from "@/lib/authz"
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ budget?: string }> }) {
@@ -9,7 +10,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
     searchParams,
     requireLegacyPageAccess("calculator"),
   ])
-  const initialBudget = budgetId ? await getBudget(budgetId) : null
+  const [initialBudget, company] = await Promise.all([
+    budgetId ? getBudget(budgetId) : Promise.resolve(null),
+    getCompanySettings(),
+  ])
   return (
     <AppShell>
       <main className="min-h-svh">
@@ -30,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
         </header>
 
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
-          <PricingCalculator userId={user.id} initialBudget={initialBudget} />
+          <PricingCalculator userId={user.id} initialBudget={initialBudget} company={company} />
         </div>
       </main>
     </AppShell>

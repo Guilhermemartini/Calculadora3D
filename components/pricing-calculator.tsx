@@ -4,11 +4,22 @@ import { getCalculatorSettings, saveCalculatorSettings, type CalculatorSettings 
 import { saveBudget, type Budget } from "@/app/actions/budgets"
 import { AdvancedParamsSection } from "@/components/advanced-params"
 import { Field, NumberInput, Select, Switch } from "@/components/form-controls"
+import { PhoneInput } from "@/components/phone-input"
 import { PriceAdjustmentFields } from "@/components/price-adjustment-fields"
 import { QuoteDialog } from "@/components/quote-dialog"
 import { SummaryPanel } from "@/components/summary-panel"
 import { Button } from "@/components/ui/button"
 import { createBudgetSnapshot, readBudgetCalculatorData } from "@/lib/budget-snapshot"
+import { phoneValidationMessage } from "@/lib/phone"
+import {
+  EMPTY_COMMERCIAL,
+  EMPTY_CUSTOMER,
+  type CommercialDetails,
+  type CompanyInfo,
+  type CustomerDetails,
+  type QuoteDocumentData,
+  sanitizeValidityDays,
+} from "@/lib/quote-details"
 import { upload as uploadToBlob } from "@vercel/blob/client"
 import {
   type AdvancedParams,
@@ -22,7 +33,7 @@ import {
   type Urgency,
   calculate,
 } from "@/lib/calc"
-import { Box, Clock, FileText, Package } from "lucide-react"
+import { Box, Clock, FileText, Package, User } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 const DEFAULT_INPUT: CalculatorInput = {
@@ -90,7 +101,7 @@ function sameSettings(left: CalculatorSettings | null, right: CalculatorSettings
   return left !== null && JSON.stringify(left) === JSON.stringify(right)
 }
 
-export function PricingCalculator({ userId, initialBudget }: { userId: string; initialBudget: Budget | null }) {
+export function PricingCalculator({ userId, initialBudget, company }: { userId: string; initialBudget: Budget | null; company: CompanyInfo }) {
   const initialCalculatorData = useMemo(
     () => readBudgetCalculatorData(initialBudget?.snapshotData ?? null),
     [initialBudget?.snapshotData],
@@ -121,6 +132,8 @@ export function PricingCalculator({ userId, initialBudget }: { userId: string; i
   const [budgetError, setBudgetError] = useState("")
   const [savingBudget, setSavingBudget] = useState(false)
   const [budgetSaved, setBudgetSaved] = useState(false)
+  const [customer, setCustomer] = useState<CustomerDetails>(initialBudget?.customer ?? EMPTY_CUSTOMER)
+  const [commercial, setCommercial] = useState<CommercialDetails>(initialBudget?.commercial ?? EMPTY_COMMERCIAL)
 
   const loadSettings = useCallback(async () => {
     setLoadState("loading")
@@ -186,10 +199,24 @@ export function PricingCalculator({ userId, initialBudget }: { userId: string; i
   const set = <K extends keyof CalculatorInput>(key: K, value: CalculatorInput[K]) =>
     setInput((prev) => ({ ...prev, [key]: value }))
 
+  const updateCustomer = (key: keyof CustomerDetails, value: string) => setCustomer((current) => ({ ...current, [key]: value }))
+  const updateCommercial = <K extends keyof CommercialDetails>(key: K, value: CommercialDetails[K]) => setCommercial((current) => ({ ...current, [key]: value }))
+  const quoteDocument: QuoteDocumentData = {
+    budgetName: budgetName.trim(),
+    budgetNumber: initialBudget ? initialBudget.id.slice(0, 8).toUpperCase() : null,
+    customer,
+    commercial,
+    company,
+  }
   const filamentOnly = input.filamentOnly
+  const customerPhoneError = phoneValidationMessage(customer.phone)
 
   async function handleSaveBudget() {
     if (!budgetName.trim() || savingBudget) return
+    if (customerPhoneError) {
+      setBudgetError(customerPhoneError)
+      return
+    }
     if (stlFile && !stlFile.name.toLowerCase().endsWith(".stl")) {
       setBudgetError("Selecione um arquivo com extensão .stl.")
       return
@@ -223,7 +250,7 @@ export function PricingCalculator({ userId, initialBudget }: { userId: string; i
         id, name: budgetName.trim(), stlFileName: stlFile?.name ?? initialBudget?.stlFileName ?? null, stlFileData, snapshotData: snapshot,
         weight: input.weight, hours: input.hours, minutes: input.minutes, printValue: result.final,
         finishes: [{ name: FINISHING_LABELS[input.finishing], value: result.finishingCost }, { name: "Embalagem", value: result.packagingCost }, { name: "Acessório", value: result.accessoryCost }].filter((item) => item.value > 0),
-        freightEnabled: calculationInput.freightEnabled, origin: calculationInput.freightOrigin || null, destination: calculationInput.freightDestination || null, distanceKm: calculationInput.freightDistanceKm, vehicle: calculationInput.vehicle, freightValue: result.freightCost, totalValue: result.final,
+        freightEnabled: calculationInput.freightEnabled, origin: calculationInput.freightOrigin || null, destination: calculationInput.freightDestination || null, distanceKm: calculationInput.freightDistanceKm, vehicle: calculationInput.vehicle, freightValue: result.freightCost, totalValue: result.final, customer, commercial,
       })
       setBudgetSaved(true)
       window.setTimeout(() => setBudgetSaved(false), 2500)
@@ -257,6 +284,17 @@ export function PricingCalculator({ userId, initialBudget }: { userId: string; i
             onChange={(v) => set("filamentOnly", v)}
           />
         </div>
+
+        {/* Dados do cliente (não alteram o cálculo) */}
+        <section className="rounded-2xl border border-border bg-card px-5 py-5 text-card-foreground shadow-sm">
+          <div className="mb-4 flex items-center gap-2.5"><User className="size-4 text-primary" /><h2 className="text-base font-semibold">Dados do cliente</h2></div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Nome do cliente" htmlFor="customer-name"><input id="customer-name" value={customer.name} onChange={(e) => updateCustomer("name", e.target.value)} placeholder="Opcional" className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
+            <Field label="Telefone / WhatsApp" htmlFor="customer-phone"><PhoneInput id="customer-phone" value={customer.phone} onValueChange={(value) => updateCustomer("phone", value)} aria-invalid={Boolean(customerPhoneError)} />{customerPhoneError ? <p className="mt-1.5 text-xs text-destructive">{customerPhoneError}</p> : null}</Field>
+            <Field label="Data de entrega" htmlFor="delivery-date"><input id="delivery-date" type="date" value={customer.deliveryDate} onChange={(e) => updateCustomer("deliveryDate", e.target.value)} className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
+            <Field label="Horário de entrega" htmlFor="delivery-time"><input id="delivery-time" type="time" value={customer.deliveryTime} onChange={(e) => updateCustomer("deliveryTime", e.target.value)} className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
+          </div>
+        </section>
 
         {/* Peça e material */}
         <section className="rounded-2xl border border-border bg-card px-5 py-5 text-card-foreground shadow-sm">
@@ -410,6 +448,23 @@ export function PricingCalculator({ userId, initialBudget }: { userId: string; i
         </section>
 
         <section className="rounded-2xl border border-border bg-card px-5 py-5 text-card-foreground shadow-sm">
+          <div className="mb-4 flex items-center gap-2.5"><FileText className="size-4 text-primary" /><h2 className="text-base font-semibold">Informações comerciais</h2></div>
+          <p className="mb-4 text-xs leading-relaxed text-muted-foreground">Usadas apenas no PDF do orçamento. Não alteram o valor calculado.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2"><Field label="Descrição do produto" htmlFor="product-description"><textarea id="product-description" rows={3} value={commercial.productDescription} onChange={(e) => updateCommercial("productDescription", e.target.value)} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field></div>
+            <Field label="Cor" htmlFor="product-color"><input id="product-color" value={commercial.productColor} onChange={(e) => updateCommercial("productColor", e.target.value)} className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
+            <Field label="Dimensões" htmlFor="product-dimensions"><input id="product-dimensions" value={commercial.productDimensions} onChange={(e) => updateCommercial("productDimensions", e.target.value)} placeholder="Ex.: 10 x 5 x 2 cm" className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
+            <Field label="Validade do orçamento (dias)" htmlFor="validity"><div className="relative"><input id="validity" type="text" inputMode="numeric" autoComplete="off" value={commercial.validity} onChange={(e) => updateCommercial("validity", sanitizeValidityDays(e.target.value))} placeholder="Opcional" className="h-10 w-full rounded-xl border border-input bg-background pl-3 pr-14 text-sm outline-none focus:ring-3 focus:ring-ring/40" /><span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">dias</span></div></Field>
+            <Field label="Forma de pagamento" htmlFor="payment-terms"><input id="payment-terms" value={commercial.paymentTerms} onChange={(e) => updateCommercial("paymentTerms", e.target.value)} placeholder="Ex.: Pix ou 50% de entrada" className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
+            <div className="sm:col-span-2"><Field label="Observações comerciais" htmlFor="commercial-notes"><textarea id="commercial-notes" rows={3} value={commercial.commercialNotes} onChange={(e) => updateCommercial("commercialNotes", e.target.value)} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field></div>
+            <label htmlFor="show-material" className="flex items-start gap-3 text-sm sm:col-span-2">
+              <input id="show-material" type="checkbox" checked={commercial.showMaterialInPdf} onChange={(e) => updateCommercial("showMaterialInPdf", e.target.checked)} className="mt-0.5 size-4 accent-primary" />
+              <span><span className="font-medium">Exibir material no PDF</span><span className="block text-xs text-muted-foreground">Desmarcado por padrão.</span></span>
+            </label>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-border bg-card px-5 py-5 text-card-foreground shadow-sm">
           <div className="mb-4 flex items-center gap-2.5"><FileText className="size-4 text-primary" /><h2 className="text-base font-semibold">{initialBudget ? "Editar orçamento" : "Salvar orçamento"}</h2></div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Nome do orçamento" htmlFor="budget-name"><input id="budget-name" value={budgetName} onChange={(e) => setBudgetName(e.target.value)} placeholder="Ex.: Suporte de parede" className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:ring-3 focus:ring-ring/40" /></Field>
@@ -452,6 +507,7 @@ export function PricingCalculator({ userId, initialBudget }: { userId: string; i
         onClose={() => setQuoteOpen(false)}
         input={calculationInput}
         result={result}
+        quote={quoteDocument}
       />
     </div>
   )

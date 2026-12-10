@@ -1,6 +1,7 @@
 export type Finishing = "none" | "sanding" | "painting" | "both"
 export type Urgency = "normal" | "urgent" | "veryUrgent"
-export type DiscountType = "brl" | "percent"
+export type AdjustmentType = "brl" | "percent"
+export type DiscountType = AdjustmentType
 export type AdditionalCosts = "none" | "packaging" | "accessory" | "both"
 export type Vehicle = "car" | "motorcycle"
 
@@ -39,6 +40,10 @@ export interface CalculatorInput {
   urgency: Urgency
   discountValue: number
   discountType: DiscountType
+  discountNote: string
+  surchargeValue: number
+  surchargeType: AdjustmentType
+  surchargeNote: string
   freightEnabled: boolean
   freightOrigin: string
   freightDestination: string
@@ -60,6 +65,7 @@ export interface CalculationResult {
   subtotal: number
   profit: number
   urgencyAmount: number
+  surchargeAmount: number
   discountAmount: number
   final: number
   finalPerPiece: number
@@ -142,6 +148,7 @@ export function calculate(input: CalculatorInput, params: AdvancedParams): Calcu
       subtotal: filamentCost,
       profit: 0,
       urgencyAmount: 0,
+      surchargeAmount: 0,
       discountAmount: 0,
       final: roundFinalValue(filamentCost, params.roundFinalValue),
       finalPerPiece: qty > 0 ? roundFinalValue(filamentCost, params.roundFinalValue) / qty : 0,
@@ -171,7 +178,15 @@ export function calculate(input: CalculatorInput, params: AdvancedParams): Calcu
   const urgencyPercent = params.urgency[input.urgency] || 0
   const urgencyAmount = afterProfit * (urgencyPercent / 100)
   const afterUrgency = afterProfit + urgencyAmount
-  // 9. Desconto
+  // 9. Acréscimo (percentual calculado sobre a mesma base do desconto)
+  let surchargeAmount = 0
+  if (input.surchargeValue > 0) {
+    surchargeAmount =
+      input.surchargeType === "percent"
+        ? afterUrgency * (input.surchargeValue / 100)
+        : input.surchargeValue
+  }
+  // 10. Desconto
   let discountAmount = 0
   if (input.discountValue > 0) {
     discountAmount =
@@ -179,8 +194,8 @@ export function calculate(input: CalculatorInput, params: AdvancedParams): Calcu
         ? afterUrgency * (input.discountValue / 100)
         : input.discountValue
   }
-  // 10. Valor final
-  const calculatedFinal = Math.max(0, afterUrgency - discountAmount)
+  // 11. Valor final
+  const calculatedFinal = Math.max(0, afterUrgency + surchargeAmount - discountAmount)
   const final = roundFinalValue(calculatedFinal, params.roundFinalValue)
 
   return {
@@ -197,6 +212,7 @@ export function calculate(input: CalculatorInput, params: AdvancedParams): Calcu
     subtotal,
     profit,
     urgencyAmount,
+    surchargeAmount,
     discountAmount,
     final,
     finalPerPiece: qty > 0 ? final / qty : 0,
@@ -208,6 +224,10 @@ export function formatBRL(value: number): string {
     style: "currency",
     currency: "BRL",
   }).format(Number.isFinite(value) ? value : 0)
+}
+
+export function formatPercent(value: number): string {
+  return (Number.isFinite(value) ? value : 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })
 }
 
 export function formatTime(totalMinutes: number): string {

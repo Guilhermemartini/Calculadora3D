@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils"
 import { ChevronDown } from "lucide-react"
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 
 export function Field({
   label,
@@ -34,6 +34,16 @@ export function Field({
 const inputBase =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground shadow-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 disabled:opacity-50"
 
+function toInputText(value: number, allowEmpty: boolean): string {
+  if (!Number.isFinite(value) || (allowEmpty && value === 0)) return ""
+  return String(value)
+}
+
+function parseInputText(text: string, min: number): number {
+  const parsed = text === "" ? 0 : Number.parseFloat(text)
+  return Math.max(min, Number.isFinite(parsed) ? parsed : 0)
+}
+
 export function NumberInput({
   id,
   value,
@@ -45,6 +55,7 @@ export function NumberInput({
   prefix,
   suffix,
   disabled,
+  allowEmpty = false,
 }: {
   id?: string
   value: number
@@ -56,7 +67,10 @@ export function NumberInput({
   prefix?: string
   suffix?: string
   disabled?: boolean
+  allowEmpty?: boolean
 }) {
+  const [typedText, setTypedText] = useState(() => toInputText(value, allowEmpty))
+  const shownText = parseInputText(typedText, min) !== value ? toInputText(value, allowEmpty) : typedText
   return (
     <div className="relative flex items-center">
       {prefix ? (
@@ -68,7 +82,7 @@ export function NumberInput({
         id={id}
         type="number"
         inputMode="decimal"
-        value={Number.isFinite(value) ? value : ""}
+        value={allowEmpty ? shownText : Number.isFinite(value) ? value : ""}
         min={min}
         max={max}
         step={step}
@@ -76,6 +90,11 @@ export function NumberInput({
         placeholder={placeholder}
         onChange={(e) => {
           const v = e.target.value
+          if (allowEmpty) {
+            setTypedText(v)
+            onChange(parseInputText(v, min))
+            return
+          }
           onChange(v === "" ? 0 : Number.parseFloat(v))
         }}
         className={cn(
@@ -115,6 +134,35 @@ export function TextInput({
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
       className={inputBase}
+    />
+  )
+}
+
+export function TextArea({
+  id,
+  value,
+  onChange,
+  placeholder,
+  maxLength,
+  disabled,
+}: {
+  id?: string
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+  maxLength?: number
+  disabled?: boolean
+}) {
+  return (
+    <textarea
+      id={id}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      placeholder={placeholder}
+      maxLength={maxLength}
+      disabled={disabled}
+      rows={2}
+      className={cn(inputBase, "h-auto min-h-16 resize-y py-2 leading-relaxed")}
     />
   )
 }

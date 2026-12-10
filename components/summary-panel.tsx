@@ -6,6 +6,7 @@ import {
   FINISHING_LABELS,
   URGENCY_LABELS,
   formatBRL,
+  formatPercent,
   formatTime,
 } from "@/lib/calc"
 import { cn } from "@/lib/utils"
@@ -13,30 +14,35 @@ import { cn } from "@/lib/utils"
 function Row({
   label,
   value,
+  note,
   muted,
   strong,
   negative,
 }: {
   label: string
   value: string
+  note?: string
   muted?: boolean
   strong?: boolean
   negative?: boolean
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-1.5 text-sm">
-      <span className={cn("text-muted-foreground", strong && "text-foreground font-medium")}>
-        {label}
-      </span>
-      <span
-        className={cn(
-          "font-medium tabular-nums text-foreground",
-          muted && "text-muted-foreground",
-          negative && "text-primary",
-        )}
-      >
-        {value}
-      </span>
+    <div className="py-1.5 text-sm">
+      <div className="flex items-center justify-between gap-4">
+        <span className={cn("text-muted-foreground", strong && "text-foreground font-medium")}>
+          {label}
+        </span>
+        <span
+          className={cn(
+            "font-medium tabular-nums text-foreground",
+            muted && "text-muted-foreground",
+            negative && "text-primary",
+          )}
+        >
+          {value}
+        </span>
+      </div>
+      {note ? <p className="text-xs leading-relaxed text-muted-foreground">{note}</p> : null}
     </div>
   )
 }
@@ -49,6 +55,8 @@ export function SummaryPanel({
   result: CalculationResult
 }) {
   const filamentOnly = input.filamentOnly
+  const surchargeApplied = !filamentOnly && result.surchargeAmount > 0
+  const discountApplied = !filamentOnly && result.discountAmount > 0
 
   return (
     <div className="rounded-2xl border border-border bg-card text-card-foreground shadow-sm">
@@ -103,16 +111,25 @@ export function SummaryPanel({
             muted={filamentOnly}
           />
           <Row
-            label="Desconto"
-            value={
-              filamentOnly || result.discountAmount === 0
-                ? filamentOnly
-                  ? "—"
-                  : formatBRL(0)
-                : `- ${formatBRL(result.discountAmount)}`
+            label={
+              surchargeApplied && input.surchargeType === "percent"
+                ? `Acréscimo (${formatPercent(input.surchargeValue)}%)`
+                : "Acréscimo"
             }
+            value={filamentOnly ? "—" : surchargeApplied ? `+ ${formatBRL(result.surchargeAmount)}` : formatBRL(0)}
+            note={surchargeApplied ? input.surchargeNote.trim() : undefined}
             muted={filamentOnly}
-            negative={!filamentOnly && result.discountAmount > 0}
+          />
+          <Row
+            label={
+              discountApplied && input.discountType === "percent"
+                ? `Desconto (${formatPercent(input.discountValue)}%)`
+                : "Desconto"
+            }
+            value={filamentOnly ? "—" : discountApplied ? `− ${formatBRL(result.discountAmount)}` : formatBRL(0)}
+            note={discountApplied ? input.discountNote.trim() : undefined}
+            muted={filamentOnly}
+            negative={discountApplied}
           />
         </div>
       </div>

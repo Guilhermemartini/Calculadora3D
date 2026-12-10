@@ -4,6 +4,7 @@ import { getCalculatorSettings, saveCalculatorSettings, type CalculatorSettings 
 import { saveBudget, type Budget } from "@/app/actions/budgets"
 import { AdvancedParamsSection } from "@/components/advanced-params"
 import { Field, NumberInput, Select, Switch } from "@/components/form-controls"
+import { PriceAdjustmentFields } from "@/components/price-adjustment-fields"
 import { QuoteDialog } from "@/components/quote-dialog"
 import { SummaryPanel } from "@/components/summary-panel"
 import { Button } from "@/components/ui/button"
@@ -37,6 +38,10 @@ const DEFAULT_INPUT: CalculatorInput = {
   urgency: "normal",
   discountValue: 0,
   discountType: "brl",
+  discountNote: "",
+  surchargeValue: 0,
+  surchargeType: "brl",
+  surchargeNote: "",
   freightEnabled: false,
   freightOrigin: "",
   freightDestination: "",
@@ -374,27 +379,33 @@ export function PricingCalculator({ userId, initialBudget }: { userId: string; i
             </Field>
           </div>
 
-          <div className="mt-4">
-            <Field label="Desconto">
-              <div className="grid grid-cols-[1fr_140px] gap-3">
-                <NumberInput
-                  value={input.discountValue}
-                  onChange={(v) => set("discountValue", v)}
-                  disabled={filamentOnly}
-                  prefix={input.discountType === "brl" ? "R$" : undefined}
-                  suffix={input.discountType === "percent" ? "%" : undefined}
-                />
-                <Select
-                  value={input.discountType}
-                  onChange={(v) => set("discountType", v as CalculatorInput["discountType"])}
-                  disabled={filamentOnly}
-                  options={[
-                    { value: "brl", label: "R$ (Reais)" },
-                    { value: "percent", label: "% (Percentual)" },
-                  ]}
-                />
-              </div>
-            </Field>
+          <div className="mt-4 flex flex-col gap-6">
+            <PriceAdjustmentFields
+              idPrefix="discount"
+              label="Desconto"
+              noteLabel="Observação do desconto"
+              notePlaceholder="Informe o motivo do desconto..."
+              value={input.discountValue}
+              type={input.discountType}
+              note={input.discountNote}
+              disabled={filamentOnly}
+              onValueChange={(v) => set("discountValue", v)}
+              onTypeChange={(v) => set("discountType", v)}
+              onNoteChange={(v) => set("discountNote", v)}
+            />
+            <PriceAdjustmentFields
+              idPrefix="surcharge"
+              label="Acréscimo"
+              noteLabel="Observação do acréscimo"
+              notePlaceholder="Informe o motivo do acréscimo..."
+              value={input.surchargeValue}
+              type={input.surchargeType}
+              note={input.surchargeNote}
+              disabled={filamentOnly}
+              onValueChange={(v) => set("surchargeValue", v)}
+              onTypeChange={(v) => set("surchargeType", v)}
+              onNoteChange={(v) => set("surchargeNote", v)}
+            />
           </div>
         </section>
 

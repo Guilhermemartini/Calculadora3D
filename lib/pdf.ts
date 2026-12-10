@@ -1,10 +1,12 @@
 import { jsPDF } from "jspdf"
 import {
+  type AdjustmentType,
   type CalculationResult,
   type CalculatorInput,
   FINISHING_LABELS,
   URGENCY_LABELS,
   formatBRL,
+  formatPercent,
   formatTime,
 } from "@/lib/calc"
 
@@ -13,6 +15,15 @@ const COLOR_PRIMARY: [number, number, number] = [217, 119, 66]
 const COLOR_TEXT: [number, number, number] = [38, 38, 40]
 const COLOR_MUTED: [number, number, number] = [120, 120, 125]
 const COLOR_LINE: [number, number, number] = [225, 222, 218]
+
+type AdjustmentRowData = {
+  label: string
+  sign: "+" | "-"
+  amount: number
+  type: AdjustmentType
+  value: number
+  note: string
+}
 
 export function generateQuotePDF(input: CalculatorInput, result: CalculationResult) {
   const doc = new jsPDF({ unit: "mm", format: "a4" })
@@ -64,6 +75,22 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
     y += 8
   }
 
+  // Ajuste com observação opcional logo abaixo; o PDF usa apenas sinal "+"/"-" (fonte padrão sem "−").
+  const adjustmentRow = ({ label, sign, amount, type, value, note }: AdjustmentRowData) => {
+    const percentText = type === "percent" ? ` (${formatPercent(value)}%)` : ""
+    row(`${label}${percentText}`, `${sign} ${formatBRL(amount)}`)
+
+    const trimmedNote = note.trim()
+    if (!trimmedNote) return
+    const noteLines = doc.splitTextToSize(trimmedNote, contentW - 4)
+    const noteTop = y - 4
+    doc.setFont("helvetica", "normal")
+    doc.setFontSize(9)
+    doc.setTextColor(...COLOR_MUTED)
+    doc.text(noteLines, marginX + 4, noteTop)
+    y = noteTop + noteLines.length * 4 + 4
+  }
+
   section("Detalhes da peça")
   row("Material", input.material)
   row("Peso total", `${result.weightTotal.toLocaleString("pt-BR")} g`)
@@ -72,6 +99,33 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
   row("Acabamento", FINISHING_LABELS[input.finishing])
   if (!input.filamentOnly) {
     row("Urgência", URGENCY_LABELS[input.urgency])
+  }
+
+  const surchargeApplied = result.surchargeAmount > 0
+  const discountApplied = result.discountAmount > 0
+  if (surchargeApplied || discountApplied) {
+    y += 2
+    section("Ajustes")
+    if (surchargeApplied) {
+      adjustmentRow({
+        label: "Acréscimo",
+        sign: "+",
+        amount: result.surchargeAmount,
+        type: input.surchargeType,
+        value: input.surchargeValue,
+        note: input.surchargeNote,
+      })
+    }
+    if (discountApplied) {
+      adjustmentRow({
+        label: "Desconto",
+        sign: "-",
+        amount: result.discountAmount,
+        type: input.discountType,
+        value: input.discountValue,
+        note: input.discountNote,
+      })
+    }
   }
   y += 10
 

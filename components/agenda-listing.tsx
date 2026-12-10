@@ -12,6 +12,7 @@ import {
   type PeriodFilter,
   type StatusFilter,
 } from "@/lib/agenda-filters"
+import { formatCreatedAt, getDeliveryTone, type DeliveryTone } from "@/lib/agenda-delivery"
 import { Clock3, LayoutGrid, List, Pencil, Trash2, X } from "lucide-react"
 import { useMemo, useState } from "react"
 
@@ -27,6 +28,7 @@ type Layout = "lista" | "kanban"
 
 type AgendaListingProps = {
   tasks: AgendaTask[]
+  now: Date | null
   onStatusChange: (id: string, status: AgendaStatus) => void
   onEdit: (task: AgendaTask) => void
   onDelete: (id: string) => void
@@ -36,7 +38,7 @@ function formatTaskDay(date: string, options: Intl.DateTimeFormatOptions) {
   return new Intl.DateTimeFormat("pt-BR", options).format(new Date(`${date.slice(0, 10)}T12:00:00`))
 }
 
-export function AgendaListing({ tasks, onStatusChange, onEdit, onDelete }: AgendaListingProps) {
+export function AgendaListing({ tasks, now, onStatusChange, onEdit, onDelete }: AgendaListingProps) {
   const [period, setPeriod] = useState<PeriodFilter>("todos")
   const [customStart, setCustomStart] = useState("")
   const [customEnd, setCustomEnd] = useState("")
@@ -109,10 +111,14 @@ export function AgendaListing({ tasks, onStatusChange, onEdit, onDelete }: Agend
         {visibleTasks.map((task) => <li key={task.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Clock3 className="size-5" /></div>
-            <div className="min-w-0">
-              <p className="truncate font-medium">{task.name}</p>
-              <p className="text-sm text-muted-foreground">{formatTaskDay(task.date, { dateStyle: "full" })} às {task.time}</p>
-              {task.notes ? <p className="mt-1 truncate text-xs text-muted-foreground">{task.notes}</p> : null}
+            <div className="min-w-0 space-y-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <p className="truncate font-medium">{task.name}</p>
+                <DeliveryBadge tone={getDeliveryTone(task, now)} />
+              </div>
+              <p className="text-sm"><span className="text-muted-foreground">Entrega </span><span className={`font-semibold ${getDeliveryTone(task, now).text}`}>{formatTaskDay(task.date, { dateStyle: "full" })} às {task.time}</span></p>
+              <p className="text-xs text-muted-foreground">Criado em: {formatCreatedAt(task.createdAt)}</p>
+              {task.notes ? <p className="truncate text-xs text-muted-foreground">{task.notes}</p> : null}
             </div>
           </div>
           <select aria-label={`Status de ${task.name}`} value={task.status} onChange={(event) => onStatusChange(task.id, event.target.value as AgendaStatus)} className="h-8 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:ring-2 focus:ring-ring/40">
@@ -163,7 +169,12 @@ export function AgendaListing({ tasks, onStatusChange, onEdit, onDelete }: Agend
               className={`cursor-grab rounded-xl border border-border bg-background p-3 active:cursor-grabbing ${draggingId === task.id ? "opacity-50" : ""}`}
             >
               <p className="truncate text-sm font-medium">{task.name}</p>
-              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Clock3 className="size-3" />{formatTaskDay(task.date, { day: "2-digit", month: "short" })} · {task.time}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <span className="text-xs text-muted-foreground">Entrega</span>
+                <span className={`flex items-center gap-1 font-semibold ${getDeliveryTone(task, now).text}`}><Clock3 className="size-3.5" aria-hidden="true" />{formatTaskDay(task.date, { day: "2-digit", month: "short" })} · {task.time}</span>
+                <DeliveryBadge tone={getDeliveryTone(task, now)} />
+              </div>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">Criado em: {formatCreatedAt(task.createdAt)}</p>
               {task.notes ? <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{task.notes}</p> : null}
               <div className="mt-3 flex items-center gap-2">
                 <select aria-label={`Status de ${task.name}`} value={task.status} onChange={(event) => onStatusChange(task.id, event.target.value as AgendaStatus)} className="h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-1.5 text-xs outline-none focus:ring-2 focus:ring-ring/40">
@@ -178,6 +189,11 @@ export function AgendaListing({ tasks, onStatusChange, onEdit, onDelete }: Agend
       })}
     </div>}
   </div>
+}
+
+function DeliveryBadge({ tone }: { tone: DeliveryTone }) {
+  if (!tone.label) return null
+  return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${tone.text} ${tone.surface}`}>{tone.label}</span>
 }
 
 function StatusCard({ label, count, active, accentBorder, accentText, onClick }: { label: string; count: number; active: boolean; accentBorder: string; accentText: string; onClick: () => void }) {

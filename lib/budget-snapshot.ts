@@ -27,6 +27,16 @@ function isNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value)
 }
 
+// Orçamentos salvos antes do acréscimo não possuem estes campos; assume valores neutros.
+function readAdjustmentFields(input: Partial<CalculatorInput>): Pick<CalculatorInput, "surchargeValue" | "surchargeType" | "discountNote" | "surchargeNote"> {
+  return {
+    surchargeValue: isNumber(input.surchargeValue) && input.surchargeValue > 0 ? input.surchargeValue : 0,
+    surchargeType: input.surchargeType === "percent" ? "percent" : "brl",
+    discountNote: typeof input.discountNote === "string" ? input.discountNote : "",
+    surchargeNote: typeof input.surchargeNote === "string" ? input.surchargeNote : "",
+  }
+}
+
 export function readBudgetCalculatorData(snapshotData: string | null): BudgetCalculatorData | null {
   if (!snapshotData) return null
   const markerIndex = snapshotData.indexOf(calculatorDataMarker)
@@ -63,7 +73,10 @@ export function readBudgetCalculatorData(snapshotData: string | null): BudgetCal
       && ["car", "motorcycle"].includes(params.vehicle ?? "")
 
     if (!validInput || !validParams) return null
-    return { input: input as CalculatorInput, params: params as AdvancedParams }
+    return {
+      input: { ...(input as CalculatorInput), ...readAdjustmentFields(input) },
+      params: params as AdvancedParams,
+    }
   } catch {
     return null
   }

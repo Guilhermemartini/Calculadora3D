@@ -22,9 +22,10 @@ export type QuoteDocumentModel = {
   commercialNotes: string
 }
 
-// Preço de venda antes do desconto e do acréscimo, na mesma base usada pelo cálculo.
+// Derivado do total final para que subtotal + acréscimo - desconto sempre feche com o total exibido.
+// Inclui a diferença do arredondamento, que não aparece separadamente no orçamento.
 function commercialSubtotal(result: CalculationResult): number {
-  return result.subtotal + result.profit + result.urgencyAmount
+  return result.final - result.surchargeAmount + result.discountAmount
 }
 
 function adjustmentLabel(label: string, type: AdjustmentType, value: number): string {
@@ -71,15 +72,6 @@ export function buildQuoteDocumentModel(
       note: input.discountNote.trim(),
     })
   }
-  const roundingDifference = result.final - (subtotal + result.surchargeAmount - result.discountAmount)
-  if (Math.abs(roundingDifference) >= 0.005) {
-    values.push({
-      label: "Arredondamento",
-      value: `${roundingDifference > 0 ? "+" : "-"} ${formatBRL(Math.abs(roundingDifference))}`,
-      note: "",
-    })
-  }
-
   const conditions: QuoteField[] = []
   const validity = formatValidityDays(commercial.validity)
   if (validity) conditions.push({ label: "Validade do orçamento", value: validity })

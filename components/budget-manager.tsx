@@ -29,6 +29,7 @@ function downloadBudgetPDF(budget: Budget, company: CompanyInfo) {
     additionalCosts: budget.finishes.some((finish) => finish.name === "Embalagem")
       ? budget.finishes.some((finish) => finish.name === "Acessório") ? "both" : "packaging"
       : budget.finishes.some((finish) => finish.name === "Acessório") ? "accessory" : "none",
+    additionalCostQuantity: null,
     urgency: "normal",
     discountValue: 0,
     discountType: "brl",

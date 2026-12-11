@@ -1,7 +1,7 @@
 "use client"
 
 import { Field, NumberInput, Switch } from "@/components/form-controls"
-import type { AdvancedParams } from "@/lib/calc"
+import { type AdvancedParams, unitAdditionalCost } from "@/lib/calc"
 import { cn } from "@/lib/utils"
 import { ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-react"
 import { useState } from "react"
@@ -104,10 +104,10 @@ export function AdvancedParamsSection({
           </div>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-              Custo por embalagem: <strong className="text-foreground">R$ {(params.packagingQuantity > 0 ? params.packagingTotalCost / params.packagingQuantity : 0).toFixed(2).replace(".", ",")}</strong>
+              Custo por embalagem: <strong className="text-foreground">R$ {unitAdditionalCost(params.packagingQuantity, params.packagingTotalCost).toFixed(2).replace(".", ",")}</strong>
             </div>
             <div className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-              Custo por acessório: <strong className="text-foreground">R$ {(params.accessoryQuantity > 0 ? params.accessoryTotalCost / params.accessoryQuantity : 0).toFixed(2).replace(".", ",")}</strong>
+              Custo por acessório: <strong className="text-foreground">R$ {unitAdditionalCost(params.accessoryQuantity, params.accessoryTotalCost).toFixed(2).replace(".", ",")}</strong>
             </div>
           </div>
 

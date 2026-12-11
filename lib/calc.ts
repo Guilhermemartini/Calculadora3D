@@ -37,6 +37,7 @@ export interface CalculatorInput {
   quantity: number
   finishing: Finishing
   additionalCosts: AdditionalCosts
+  additionalCostQuantity: number | null
   urgency: Urgency
   discountValue: number
   discountType: DiscountType
@@ -106,8 +107,9 @@ function finishingPerPiece(finishing: Finishing, params: AdvancedParams): number
   }
 }
 
-function unitCost(quantity: number, totalCost: number): number {
-  return quantity > 0 ? Math.max(0, totalCost) / quantity : 0
+export function unitAdditionalCost(quantity: number, totalCost: number): number {
+  if (quantity <= 0) return 0
+  return Math.round((Math.max(0, totalCost) / quantity) * 100) / 100
 }
 
 function roundFinalValue(value: number, enabled: boolean): number {
@@ -159,13 +161,14 @@ export function calculate(input: CalculatorInput, params: AdvancedParams): Calcu
   const printerCost = (timeTotalMinutes / 60) * (params.hourlyRate || 0)
   // 5. Acabamento
   const finishingCost = finishingPerPiece(input.finishing, params) * qty
-  const packagingCostPerPiece = unitCost(params.packagingQuantity, params.packagingTotalCost)
-  const accessoryCostPerPiece = unitCost(params.accessoryQuantity, params.accessoryTotalCost)
+  const additionalQuantity = Math.max(1, Math.round(input.additionalCostQuantity ?? qty))
+  const packagingUnitCost = unitAdditionalCost(params.packagingQuantity, params.packagingTotalCost)
+  const accessoryUnitCost = unitAdditionalCost(params.accessoryQuantity, params.accessoryTotalCost)
   const packagingCost = ["packaging", "both"].includes(input.additionalCosts)
-    ? packagingCostPerPiece * qty
+    ? packagingUnitCost * additionalQuantity
     : 0
   const accessoryCost = ["accessory", "both"].includes(input.additionalCosts)
-    ? accessoryCostPerPiece * qty
+    ? accessoryUnitCost * additionalQuantity
     : 0
   // 6. Custos-base usados para a margem. Acabamento, embalagem e acessórios são adicionais diretos.
   const baseSubtotal = filamentCost + printerCost + freightCost

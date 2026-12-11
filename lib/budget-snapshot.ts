@@ -37,6 +37,13 @@ function readAdjustmentFields(input: Partial<CalculatorInput>): Pick<CalculatorI
   }
 }
 
+// Orçamentos salvos antes deste campo acompanham a quantidade de peças.
+function readAdditionalCostQuantity(input: Partial<CalculatorInput>): number | null {
+  return isNumber(input.additionalCostQuantity) && input.additionalCostQuantity > 0
+    ? Math.max(1, Math.round(input.additionalCostQuantity))
+    : null
+}
+
 export function readBudgetCalculatorData(snapshotData: string | null): BudgetCalculatorData | null {
   if (!snapshotData) return null
   const markerIndex = snapshotData.indexOf(calculatorDataMarker)
@@ -74,7 +81,11 @@ export function readBudgetCalculatorData(snapshotData: string | null): BudgetCal
 
     if (!validInput || !validParams) return null
     return {
-      input: { ...(input as CalculatorInput), ...readAdjustmentFields(input) },
+      input: {
+        ...(input as CalculatorInput),
+        ...readAdjustmentFields(input),
+        additionalCostQuantity: readAdditionalCostQuantity(input),
+      },
       params: params as AdvancedParams,
     }
   } catch {

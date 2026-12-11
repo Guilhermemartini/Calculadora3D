@@ -71,15 +71,6 @@ export function buildQuoteDocumentModel(
       note: input.discountNote.trim(),
     })
   }
-  const roundingDifference = result.final - (subtotal + result.surchargeAmount - result.discountAmount)
-  if (Math.abs(roundingDifference) >= 0.005) {
-    values.push({
-      label: "Arredondamento",
-      value: `${roundingDifference > 0 ? "+" : "-"} ${formatBRL(Math.abs(roundingDifference))}`,
-      note: "",
-    })
-  }
-
   const conditions: QuoteField[] = []
   const validity = formatValidityDays(commercial.validity)
   if (validity) conditions.push({ label: "Validade do orçamento", value: validity })

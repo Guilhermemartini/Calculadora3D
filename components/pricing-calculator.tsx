@@ -46,6 +46,8 @@ const DEFAULT_INPUT: CalculatorInput = {
   quantity: 1,
   finishing: "none",
   additionalCosts: "none",
+  additionalCostsQuantity: 1,
+  profitOnAdditionalCosts: true,
   urgency: "normal",
   discountValue: 0,
   discountType: "brl",
@@ -198,6 +200,16 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
 
   const set = <K extends keyof CalculatorInput>(key: K, value: CalculatorInput[K]) =>
     setInput((prev) => ({ ...prev, [key]: value }))
+
+  // A quantidade de custos adicionais acompanha a quantidade de peças até ser editada manualmente.
+  const setQuantity = (value: number) => {
+    const nextQuantity = Math.max(1, Math.round(value))
+    setInput((prev) => ({
+      ...prev,
+      quantity: nextQuantity,
+      additionalCostsQuantity: prev.additionalCostsQuantity === prev.quantity ? nextQuantity : prev.additionalCostsQuantity,
+    }))
+  }
 
   const updateCustomer = (key: keyof CustomerDetails, value: string) => setCustomer((current) => ({ ...current, [key]: value }))
   const updateCommercial = <K extends keyof CommercialDetails>(key: K, value: CommercialDetails[K]) => setCommercial((current) => ({ ...current, [key]: value }))
@@ -357,7 +369,7 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
               <NumberInput
                 id="quantity"
                 value={input.quantity}
-                onChange={(v) => set("quantity", Math.max(1, Math.round(v)))}
+                onChange={setQuantity}
                 min={1}
                 step={1}
               />
@@ -391,19 +403,37 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
                 }))}
               />
             </Field>
-            <Field label="Custos adicionais">
-              <Select
-                value={input.additionalCosts}
-                onChange={(v) => set("additionalCosts", v as AdditionalCosts)}
-                disabled={filamentOnly}
-                options={[
-                  { value: "none", label: "Nenhum" },
-                  { value: "packaging", label: "Embalagem" },
-                  { value: "accessory", label: "Acessório" },
-                  { value: "both", label: "Embalagem e Acessório" },
-                ]}
-              />
-            </Field>
+            <div className="flex flex-col gap-4">
+              <Field label="Custos adicionais">
+                <Select
+                  value={input.additionalCosts}
+                  onChange={(v) => set("additionalCosts", v as AdditionalCosts)}
+                  disabled={filamentOnly}
+                  options={[
+                    { value: "none", label: "Nenhum" },
+                    { value: "packaging", label: "Embalagem" },
+                    { value: "accessory", label: "Acessório" },
+                    { value: "both", label: "Embalagem e Acessório" },
+                  ]}
+                />
+              </Field>
+              {input.additionalCosts !== "none" ? (
+                <Field
+                  label="Quantidade de custos adicionais"
+                  htmlFor="additional-costs-quantity"
+                  hint="Quantidade de embalagens e acessórios, independente da quantidade de impressão."
+                >
+                  <NumberInput
+                    id="additional-costs-quantity"
+                    value={input.additionalCostsQuantity}
+                    onChange={(v) => set("additionalCostsQuantity", Math.max(1, Math.round(v)))}
+                    disabled={filamentOnly}
+                    min={1}
+                    step={1}
+                  />
+                </Field>
+              ) : null}
+            </div>
             <Field label="Urgência">
               <Select
                 value={input.urgency}

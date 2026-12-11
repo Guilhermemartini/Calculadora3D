@@ -37,8 +37,6 @@ export interface CalculatorInput {
   quantity: number
   finishing: Finishing
   additionalCosts: AdditionalCosts
-  additionalCostsQuantity: number
-  profitOnAdditionalCosts: boolean
   urgency: Urgency
   discountValue: number
   discountType: DiscountType
@@ -163,21 +161,18 @@ export function calculate(input: CalculatorInput, params: AdvancedParams): Calcu
   const finishingCost = finishingPerPiece(input.finishing, params) * qty
   const packagingCostPerPiece = unitCost(params.packagingQuantity, params.packagingTotalCost)
   const accessoryCostPerPiece = unitCost(params.accessoryQuantity, params.accessoryTotalCost)
-  const additionalCostsQty = Math.max(1, input.additionalCostsQuantity || 0)
   const packagingCost = ["packaging", "both"].includes(input.additionalCosts)
-    ? packagingCostPerPiece * additionalCostsQty
+    ? packagingCostPerPiece * qty
     : 0
   const accessoryCost = ["accessory", "both"].includes(input.additionalCosts)
-    ? accessoryCostPerPiece * additionalCostsQty
+    ? accessoryCostPerPiece * qty
     : 0
   // 6. Custos-base usados para a margem. Acabamento, embalagem e acessórios são adicionais diretos.
   const baseSubtotal = filamentCost + printerCost + freightCost
-  const additionalCostsSubtotal = packagingCost + accessoryCost
-  const extrasSubtotal = finishingCost + additionalCostsSubtotal
+  const extrasSubtotal = finishingCost + packagingCost + accessoryCost
   const subtotal = baseSubtotal + extrasSubtotal
-  // 7. A margem incide sobre filamento, impressora/energia e frete. Orçamentos novos também aplicam sobre embalagem e acessórios, sem repetir a base.
-  const marginBase = input.profitOnAdditionalCosts ? baseSubtotal + additionalCostsSubtotal : baseSubtotal
-  const profit = marginBase * ((params.profitMargin || 0) / 100)
+  // 7. A margem incide apenas sobre filamento, impressora/energia e frete.
+  const profit = baseSubtotal * ((params.profitMargin || 0) / 100)
   const afterProfit = baseSubtotal + profit + extrasSubtotal
   // 8. Urgência
   const urgencyPercent = params.urgency[input.urgency] || 0

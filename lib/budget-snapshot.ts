@@ -37,21 +37,6 @@ function readAdjustmentFields(input: Partial<CalculatorInput>): Pick<CalculatorI
   }
 }
 
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value > 0
-}
-
-// Orçamentos salvos antes desta regra usavam a quantidade de impressão e não aplicavam lucro sobre embalagem e acessório.
-function readAdditionalCostsFields(input: Partial<CalculatorInput>): Pick<CalculatorInput, "additionalCostsQuantity" | "profitOnAdditionalCosts"> {
-  const additionalCostsQuantity = isPositiveInteger(input.additionalCostsQuantity)
-    ? input.additionalCostsQuantity
-    : isPositiveInteger(input.quantity) ? input.quantity : 1
-  return {
-    additionalCostsQuantity,
-    profitOnAdditionalCosts: input.profitOnAdditionalCosts === true,
-  }
-}
-
 export function readBudgetCalculatorData(snapshotData: string | null): BudgetCalculatorData | null {
   if (!snapshotData) return null
   const markerIndex = snapshotData.indexOf(calculatorDataMarker)
@@ -89,7 +74,7 @@ export function readBudgetCalculatorData(snapshotData: string | null): BudgetCal
 
     if (!validInput || !validParams) return null
     return {
-      input: { ...(input as CalculatorInput), ...readAdjustmentFields(input), ...readAdditionalCostsFields(input) },
+      input: { ...(input as CalculatorInput), ...readAdjustmentFields(input) },
       params: params as AdvancedParams,
     }
   } catch {

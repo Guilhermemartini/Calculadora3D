@@ -25,8 +25,6 @@ function downloadBudgetPDF(budget: Budget, company: CompanyInfo) {
     material: "PLA",
     filamentPricePerKg: 100,
     quantity: 1,
-    additionalCostsQuantity: 1,
-    profitOnAdditionalCosts: false,
     finishing: legacyFinishing === "Lixar e Pintar" ? "both" : legacyFinishing === "Lixar" ? "sanding" : legacyFinishing === "Pintar" ? "painting" : "none",
     additionalCosts: budget.finishes.some((finish) => finish.name === "Embalagem")
       ? budget.finishes.some((finish) => finish.name === "Acessório") ? "both" : "packaging"

@@ -32,6 +32,17 @@ function adjustmentLabel(label: string, type: AdjustmentType, value: number): st
   return type === "percent" ? `${label} (${formatPercent(value)}%)` : label
 }
 
+// Descreve os itens inclusos com as quantidades reais, sem custos unitários ou totais internos.
+function includedItemsValue(input: CalculatorInput): string | null {
+  if (input.filamentOnly || input.additionalCosts === "none") return null
+  const quantity = Math.max(1, Math.round(input.additionalCostQuantity ?? input.quantity))
+  const unit = quantity === 1 ? "unidade" : "unidades"
+  const parts: string[] = []
+  if (["packaging", "both"].includes(input.additionalCosts)) parts.push(`Embalagem (${quantity} ${unit})`)
+  if (["accessory", "both"].includes(input.additionalCosts)) parts.push(`Acessório (${quantity} ${unit})`)
+  return parts.join(" e ")
+}
+
 export function buildQuoteDocumentModel(
   input: CalculatorInput,
   result: CalculationResult,
@@ -54,6 +65,8 @@ export function buildQuoteDocumentModel(
   if (commercial.productDimensions.trim()) productFields.push({ label: "Dimensões", value: commercial.productDimensions.trim() })
   if (!input.filamentOnly && input.finishing !== "none") productFields.push({ label: "Acabamento", value: FINISHING_LABELS[input.finishing] })
   if (commercial.showMaterialInPdf && input.material) productFields.push({ label: "Material", value: input.material })
+  const includedItems = includedItemsValue(input)
+  if (includedItems) productFields.push({ label: "Itens inclusos", value: includedItems })
 
   const values: QuoteValueField[] = []
   if (input.quantity > 1) values.push({ label: "Valor unitário", value: formatBRL(result.finalPerPiece), note: "" })

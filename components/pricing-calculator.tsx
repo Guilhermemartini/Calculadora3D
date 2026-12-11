@@ -392,7 +392,7 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
                 }))}
               />
             </Field>
-            <Field label="Custos adicionais">
+            <Field label="Itens inclusos">
               <Select
                 value={input.additionalCosts}
                 onChange={(v) => set("additionalCosts", v as AdditionalCosts)}
@@ -418,7 +418,7 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
             </Field>
             {input.additionalCosts !== "none" ? (
               <Field
-                label="Quantidade de custos adicionais"
+                label="Quantidade de itens inclusos"
                 htmlFor="additional-cost-quantity"
                 hint="Quantidade de embalagens e acessórios, independente da quantidade de impressão."
               >

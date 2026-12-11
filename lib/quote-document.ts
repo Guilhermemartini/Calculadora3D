@@ -22,9 +22,10 @@ export type QuoteDocumentModel = {
   commercialNotes: string
 }
 
-// Preço de venda antes do desconto e do acréscimo, na mesma base usada pelo cálculo.
+// Derivado do total final para que subtotal + acréscimo - desconto sempre feche com o total exibido.
+// Inclui a diferença do arredondamento, que não aparece separadamente no orçamento.
 function commercialSubtotal(result: CalculationResult): number {
-  return result.subtotal + result.profit + result.urgencyAmount
+  return result.final - result.surchargeAmount + result.discountAmount
 }
 
 function adjustmentLabel(label: string, type: AdjustmentType, value: number): string {

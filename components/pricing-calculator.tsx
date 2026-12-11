@@ -46,6 +46,7 @@ const DEFAULT_INPUT: CalculatorInput = {
   quantity: 1,
   finishing: "none",
   additionalCosts: "none",
+  additionalCostQuantity: null,
   urgency: "normal",
   discountValue: 0,
   discountType: "brl",
@@ -415,6 +416,22 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
                 }))}
               />
             </Field>
+            {input.additionalCosts !== "none" ? (
+              <Field
+                label="Quantidade de custos adicionais"
+                htmlFor="additional-cost-quantity"
+                hint="Quantidade de embalagens e acessórios, independente da quantidade de impressão."
+              >
+                <NumberInput
+                  id="additional-cost-quantity"
+                  value={input.additionalCostQuantity ?? input.quantity}
+                  onChange={(v) => set("additionalCostQuantity", Math.max(1, Math.round(v)))}
+                  min={1}
+                  step={1}
+                  disabled={filamentOnly}
+                />
+              </Field>
+            ) : null}
           </div>
 
           <div className="mt-4 flex flex-col gap-6">

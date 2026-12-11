@@ -116,6 +116,45 @@ function roundFinalValue(value: number, enabled: boolean): number {
   return enabled ? Math.ceil(value) : value
 }
 
+interface AdjustedTotals {
+  profit: number
+  urgencyAmount: number
+  surchargeAmount: number
+  discountAmount: number
+  total: number
+}
+
+function applyAdjustments(
+  baseSubtotal: number,
+  extrasSubtotal: number,
+  input: CalculatorInput,
+  params: AdvancedParams,
+): AdjustedTotals {
+  // A margem incide apenas sobre filamento, impressora/energia e frete.
+  const profit = baseSubtotal * ((params.profitMargin || 0) / 100)
+  const afterProfit = baseSubtotal + profit + extrasSubtotal
+  const urgencyPercent = params.urgency[input.urgency] || 0
+  const urgencyAmount = afterProfit * (urgencyPercent / 100)
+  const afterUrgency = afterProfit + urgencyAmount
+  // Acréscimo e desconto percentuais usam a mesma base (após urgência)
+  let surchargeAmount = 0
+  if (input.surchargeValue > 0) {
+    surchargeAmount =
+      input.surchargeType === "percent"
+        ? afterUrgency * (input.surchargeValue / 100)
+        : input.surchargeValue
+  }
+  let discountAmount = 0
+  if (input.discountValue > 0) {
+    discountAmount =
+      input.discountType === "percent"
+        ? afterUrgency * (input.discountValue / 100)
+        : input.discountValue
+  }
+  const total = Math.max(0, afterUrgency + surchargeAmount - discountAmount)
+  return { profit, urgencyAmount, surchargeAmount, discountAmount, total }
+}
+
 export function calculate(input: CalculatorInput, params: AdvancedParams): CalculationResult {
   const qty = Math.max(1, input.quantity || 0)
   const weight = Math.max(0, input.weight || 0)
@@ -174,32 +213,16 @@ export function calculate(input: CalculatorInput, params: AdvancedParams): Calcu
   const baseSubtotal = filamentCost + printerCost + freightCost
   const extrasSubtotal = finishingCost + packagingCost + accessoryCost
   const subtotal = baseSubtotal + extrasSubtotal
-  // 7. A margem incide apenas sobre filamento, impressora/energia e frete.
-  const profit = baseSubtotal * ((params.profitMargin || 0) / 100)
-  const afterProfit = baseSubtotal + profit + extrasSubtotal
-  // 8. Urgência
-  const urgencyPercent = params.urgency[input.urgency] || 0
-  const urgencyAmount = afterProfit * (urgencyPercent / 100)
-  const afterUrgency = afterProfit + urgencyAmount
-  // 9. Acréscimo (percentual calculado sobre a mesma base do desconto)
-  let surchargeAmount = 0
-  if (input.surchargeValue > 0) {
-    surchargeAmount =
-      input.surchargeType === "percent"
-        ? afterUrgency * (input.surchargeValue / 100)
-        : input.surchargeValue
-  }
-  // 10. Desconto
-  let discountAmount = 0
-  if (input.discountValue > 0) {
-    discountAmount =
-      input.discountType === "percent"
-        ? afterUrgency * (input.discountValue / 100)
-        : input.discountValue
-  }
-  // 11. Valor final
-  const calculatedFinal = Math.max(0, afterUrgency + surchargeAmount - discountAmount)
-  const final = roundFinalValue(calculatedFinal, params.roundFinalValue)
+  // 7. Lucro, urgência, acréscimo e desconto sobre o valor completo
+  const adjusted = applyAdjustments(baseSubtotal, extrasSubtotal, input, params)
+  // 8. O arredondamento incide só sobre o valor da peça (sem embalagem e acessórios).
+  // Embalagem e acessórios são somados depois, preservando os centavos.
+  const pieceAdjusted = applyAdjustments(baseSubtotal, finishingCost, input, params)
+  const packagingAndAccessoryTotal = adjusted.total - pieceAdjusted.total
+  const final = params.roundFinalValue
+    ? Math.ceil(pieceAdjusted.total) + packagingAndAccessoryTotal
+    : adjusted.total
+  const { profit, urgencyAmount, surchargeAmount, discountAmount } = adjusted
 
   return {
     pricePerGram,

@@ -1,5 +1,6 @@
 import { auth, authDatabase } from "@/lib/auth"
 import { type AccessStatus, getAccessProfile, restrictedPathFor } from "@/lib/access"
+import { loginPath } from "@/lib/redirects"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
@@ -77,10 +78,10 @@ export async function requireLegacyDataAccess(module: LegacyModule) {
   throw new Error("Access could not be verified.")
 }
 
-export async function requireLegacyPageAccess(module: LegacyModule) {
+export async function requireLegacyPageAccess(module: LegacyModule, returnTo = "/") {
   const result = await authorizeLegacyRequest(await headers(), module)
   if (result.ok) return result.user
-  if (result.status === 401) redirect("/login?reason=session-expired")
+  if (result.status === 401) redirect(loginPath(returnTo))
   if (result.status === 403) {
     const status = result.accessStatus ?? "pending"
     redirect(restrictedPathFor(status, status === "approved" ? module : undefined))
@@ -129,7 +130,7 @@ export async function requireApprovedUser() {
 export async function requireApprovedPageAccess(returnTo = "/") {
   const result = await authorizeApprovedRequest(await headers())
   if (result.ok) return result.user
-  if (result.status === 401) redirect(`/login?reason=session-expired&returnTo=${encodeURIComponent(returnTo)}`)
+  if (result.status === 401) redirect(loginPath(returnTo))
   if (result.status === 403) redirect(restrictedPathFor(result.accessStatus ?? "pending"))
   throw new Error("Access could not be verified.")
 }
@@ -144,7 +145,7 @@ export async function requireAdminAccess(): Promise<AuthenticatedUser> {
 
 export async function requireAdminPageAccess(): Promise<AuthenticatedUser> {
   const session = await auth.api.getSession({ headers: await headers() })
-  if (!session?.user) redirect("/login?reason=session-expired&returnTo=%2Facessos")
+  if (!session?.user) redirect(loginPath("/acessos"))
   const profile = await getAccessProfile(session.user.id)
   if (profile.status !== "approved") redirect(restrictedPathFor(profile.status))
   if (!profile.isAdmin) redirect(restrictedPathFor("approved", "admin"))

@@ -1,11 +1,14 @@
 import { SignOutButton } from "@/components/access/sign-out-button"
 import {
   ACCESS_MODULE_LABELS,
+  ACCESS_MODULE_ROUTES,
   getAccessProfile,
+  hasAccessModule,
   isAccessModuleKey,
   restrictedPathFor,
 } from "@/lib/access"
 import { auth } from "@/lib/auth"
+import { loginPath } from "@/lib/redirects"
 import { Lock, ShieldAlert } from "lucide-react"
 import { headers } from "next/headers"
 import Link from "next/link"
@@ -31,15 +34,19 @@ const APPROVED_ONLY_LINKS = [
 export default async function RestrictedAccessPage({
   searchParams,
 }: {
-  searchParams: Promise<{ modulo?: string }>
+  searchParams: Promise<{ modulo?: string | string[] }>
 }) {
-  const { modulo } = await searchParams
+  const { modulo: rawModulo } = await searchParams
+  const modulo = typeof rawModulo === "string" ? rawModulo : undefined
   const session = await auth.api.getSession({ headers: await headers() })
-  if (!session?.user) redirect("/login?reason=session-expired")
+  if (!session?.user) redirect(loginPath())
 
   const profile = await getAccessProfile(session.user.id)
   if (profile.status === "pending") redirect(restrictedPathFor(profile.status))
-  if (profile.status === "approved" && !isAccessModuleKey(modulo)) redirect("/")
+  if (profile.status === "approved") {
+    if (!isAccessModuleKey(modulo)) redirect("/")
+    if (await hasAccessModule(session.user.id, profile, modulo)) redirect(ACCESS_MODULE_ROUTES[modulo])
+  }
 
   const moduleDenied = profile.status === "approved"
   const copy = profile.status === "approved"

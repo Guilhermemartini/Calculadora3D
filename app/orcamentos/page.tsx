@@ -4,7 +4,7 @@ import { getCompanySettings } from "@/app/actions/company-settings"
 import { requireLegacyPageAccess } from "@/lib/authz"
 
 export default async function OrcamentosPage() {
-  await requireLegacyPageAccess("budgets")
+  await requireLegacyPageAccess("budgets", "/orcamentos")
   const company = await getCompanySettings()
   return (
     <AppShell>

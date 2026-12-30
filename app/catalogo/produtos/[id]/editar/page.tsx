@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 }
 
 export default async function EditarProdutoPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireApprovedPageAccess("/catalogo/produtos")
   const { id } = await params
+  await requireApprovedPageAccess(`/catalogo/produtos/${encodeURIComponent(id)}/editar`)
   const [product, categories] = await Promise.all([getCatalogProduct(id), listCatalogCategories()])
   if (!product) notFound()
 

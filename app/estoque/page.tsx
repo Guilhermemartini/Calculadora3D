@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 }
 
 export default async function EstoquePage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
-  await requireLegacyPageAccess("filaments")
+  await requireLegacyPageAccess("filaments", "/estoque")
   const [{ aba }, items, suppliers, movements, proposals] = await Promise.all([
     searchParams,
     listStockItems(),

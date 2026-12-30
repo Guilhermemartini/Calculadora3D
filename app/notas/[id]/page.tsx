@@ -6,7 +6,7 @@ import { requireNotesPageAccess } from "@/lib/notes-auth"
 
 export default async function EditNotePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  await requireNotesPageAccess()
+  await requireNotesPageAccess(`/notas/${encodeURIComponent(id)}`)
   const note = await getNote(id)
   if (!note) notFound()
   return (

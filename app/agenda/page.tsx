@@ -18,7 +18,7 @@ export default async function AgendaPage({
 }) {
   const [{ fromBudget, task: taskId }, user] = await Promise.all([
     searchParams,
-    requireLegacyPageAccess("agenda"),
+    requireLegacyPageAccess("agenda", "/agenda"),
   ])
   const [tasks, commemorativeDates, budget, focusTask] = await Promise.all([
     listAllAgendaTasks(),

@@ -1,13 +1,24 @@
 import Link from "next/link"
 import type { Metadata } from "next"
 import { SignupForm } from "@/components/signup-form"
+import { auth } from "@/lib/auth"
+import { headers } from "next/headers"
+import { redirect } from "next/navigation"
 
 export const metadata: Metadata = {
   title: "Criar conta | Calculadora de Precificação 3D",
   description: "Crie sua conta na Calculadora de Precificação 3D.",
 }
 
-export default function SignupPage() {
+export default async function SignupPage() {
+  let session: Awaited<ReturnType<typeof auth.api.getSession>> | null = null
+  try {
+    session = await auth.api.getSession({ headers: await headers() })
+  } catch {
+    session = null
+  }
+  if (session?.user) redirect("/")
+
   return (
     <main className="flex min-h-svh items-center justify-center bg-background px-4 py-10">
       <section className="w-full max-w-md rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-lg sm:p-9">

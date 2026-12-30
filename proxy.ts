@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth"
+import { loginPath } from "@/lib/redirects"
 import { NextRequest, NextResponse } from "next/server"
 
 export async function proxy(request: NextRequest) {
@@ -11,12 +12,22 @@ export async function proxy(request: NextRequest) {
 
   if (session) return NextResponse.next()
 
-  const loginUrl = new URL("/login", request.url)
-  loginUrl.searchParams.set("reason", "session-expired")
-  loginUrl.searchParams.set("returnTo", `${request.nextUrl.pathname}${request.nextUrl.search}`)
-  return NextResponse.redirect(loginUrl)
+  const returnTo = `${request.nextUrl.pathname}${request.nextUrl.search}`
+  return NextResponse.redirect(new URL(loginPath(returnTo), request.url))
 }
 
 export const config = {
-  matcher: ["/", "/estoque/:path*", "/agenda/:path*", "/atalhos/:path*", "/orcamentos/:path*"],
+  matcher: [
+    "/",
+    "/estoque/:path*",
+    "/agenda/:path*",
+    "/atalhos/:path*",
+    "/orcamentos/:path*",
+    "/notas/:path*",
+    "/configuracoes/:path*",
+    "/catalogo/produtos/:path*",
+    "/catalogo/categorias/:path*",
+    "/catalogo/configuracoes/:path*",
+    "/acessos",
+  ],
 }

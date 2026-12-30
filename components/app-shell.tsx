@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils"
 import { authClient } from "@/lib/auth-client"
+import { loginPath } from "@/lib/redirects"
 import { getCurrentAccess } from "@/app/actions/session-access"
 import { Boxes, Calculator, CalendarDays, FileText, Layers, Link2, Menu, Settings, ShieldCheck, StickyNote, Store, type LucideIcon } from "lucide-react"
 import Link from "next/link"
@@ -70,13 +71,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { data: session, isPending, error } = authClient.useSession()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState("")
   const { data: access } = useSWR("current-access", getCurrentAccess)
   const navItems = access?.isAdmin ? [...NAV, ADMIN_NAV_ITEM] : NAV
 
   useEffect(() => {
     if (!isPending && !error && !session) {
-      const returnTo = encodeURIComponent(pathname || "/")
-      router.replace(`/login?reason=session-expired&returnTo=${returnTo}`)
+      router.replace(loginPath(`${window.location.pathname}${window.location.search}`))
     }
   }, [error, isPending, pathname, router, session])
 
@@ -120,15 +121,27 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="max-w-[55vw] truncate text-xs text-muted-foreground sm:text-sm">
             {session?.user.email ?? "Sessão verificada"}
           </span>
+          {signOutError ? (
+            <span role="alert" className="text-xs text-destructive">
+              {signOutError}
+            </span>
+          ) : null}
           <button
             type="button"
             disabled={signingOut}
             onClick={async () => {
               setSigningOut(true)
+              setSignOutError("")
               try {
-                await authClient.signOut()
+                const result = await authClient.signOut()
+                if (result.error) {
+                  setSignOutError("Não foi possível sair. Tente novamente.")
+                  return
+                }
                 router.replace("/login")
                 router.refresh()
+              } catch {
+                setSignOutError("Não foi possível sair. Tente novamente.")
               } finally {
                 setSigningOut(false)
               }

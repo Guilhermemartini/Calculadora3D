@@ -283,7 +283,7 @@ export function SalesManager({ initial }: { initial: SaleListResult }) {
       </section>
 
       <section aria-label="Lista de vendas" className="overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="overflow-x-auto" aria-busy={loading}>
+        <div className="relative overflow-x-auto" aria-busy={loading}>
           <table className="w-full min-w-[840px] border-collapse text-left">
             <caption className="sr-only">
               Vendas encontradas com código, cliente, origem, data, valores, status da entrega, status do pagamento e

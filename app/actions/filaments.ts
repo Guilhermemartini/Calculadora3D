@@ -67,14 +67,23 @@ export async function deleteFilament(id: string) {
 export async function useFilament(filamentId: string, usageId: string, amount: number) {
   const user = await requireLegacyDataAccess("filaments")
   if (!Number.isFinite(amount) || amount <= 0) throw new Error("Informe uma quantidade válida.")
-  await db.execute(sql`
-    INSERT INTO filament_usage (id, filament_id, amount, user_id)
-    SELECT ${usageId}, f.id, ${amount}, f.user_id FROM filaments f
-    WHERE f.id = ${filamentId} AND f.user_id = ${user.id}
-  `)
-  await db.execute(sql`
-    UPDATE filaments SET current_weight = GREATEST(0, current_weight - ${amount}), updated_at = now() WHERE id = ${filamentId} AND user_id = ${user.id}
-  `)
+  await db.transaction(async (tx) => {
+    // A condição de saldo no UPDATE evita registrar consumo acima do que resta no rolo,
+    // inclusive em requisições concorrentes para o mesmo filamento.
+    const updated = await tx.execute(sql`
+      UPDATE filaments SET current_weight = current_weight - ${amount}, updated_at = now()
+      WHERE id = ${filamentId} AND user_id = ${user.id} AND current_weight >= ${amount}
+      RETURNING id
+    `)
+    if (updated.rows.length === 0) {
+      throw new Error("A quantidade informada é maior do que o disponível no rolo.")
+    }
+    await tx.execute(sql`
+      INSERT INTO filament_usage (id, filament_id, amount, user_id)
+      SELECT ${usageId}, f.id, ${amount}, f.user_id FROM filaments f
+      WHERE f.id = ${filamentId} AND f.user_id = ${user.id}
+    `)
+  })
 }
 
 export async function removeFilamentUsage(filamentId: string, usageId: string) {

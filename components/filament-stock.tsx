@@ -51,6 +51,7 @@ export function FilamentStock() {
 
   const [useId, setUseId] = useState<string | null>(null)
   const [useAmount, setUseAmount] = useState(0)
+  const [useError, setUseError] = useState<string | null>(null)
 
   const [deleteId, setDeleteId] = useState<string | null>(null)
 
@@ -159,12 +160,19 @@ export function FilamentStock() {
   async function confirmUse() {
     if (!useTarget) return
     const amount = Math.max(0, useAmount)
+    if (amount > useTarget.currentWeight) {
+      setUseError(`A quantidade máxima disponível é ${formatGrams(useTarget.currentWeight)} g.`)
+      return
+    }
+    setUseError(null)
     setSaving(true)
     try {
       await useFilament(useTarget.id, createId(), amount)
       await refreshStock()
       setUseId(null)
       setUseAmount(0)
+    } catch (submitError) {
+      setUseError(submitError instanceof Error ? submitError.message : "Não foi possível registrar o consumo.")
     } finally {
       setSaving(false)
     }
@@ -252,6 +260,7 @@ export function FilamentStock() {
               onUse={() => {
                 setUseId(f.id)
                 setUseAmount(0)
+                setUseError(null)
               }}
               onEdit={() => openEdit(f)}
               onDelete={() => setDeleteId(f.id)}
@@ -339,11 +348,22 @@ export function FilamentStock() {
                 <NumberInput
                   id="use-amount"
                   value={useAmount}
-                  onChange={setUseAmount}
+                  onChange={(value) => {
+                    setUseAmount(value)
+                    setUseError(null)
+                  }}
                   suffix="g"
                   max={useTarget.currentWeight}
                 />
               </Field>
+              {useError ? (
+                <p
+                  role="alert"
+                  className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                >
+                  {useError}
+                </p>
+              ) : null}
             </div>
             <div className="flex gap-2 border-t border-border px-5 py-4">
               <Button variant="outline" className="flex-1" onClick={() => setUseId(null)}>

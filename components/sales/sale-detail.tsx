@@ -185,7 +185,7 @@ export function SaleDetailView({
   return (
     <>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="order-2 flex flex-col gap-6 lg:order-1">
+        <div className="order-2 flex min-w-0 flex-col gap-6 lg:order-1">
           {cancelled ? (
             <div className="flex items-start gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3.5 text-sm text-destructive">
               <Ban className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -260,7 +260,7 @@ export function SaleDetailView({
               Itens da venda
             </h2>
             {hasItems ? (
-              <div className="mt-4 overflow-x-auto">
+              <div className="relative mt-4 overflow-x-auto">
                 <table className="w-full min-w-[480px] border-collapse text-left text-sm">
                   <caption className="sr-only">Itens da venda com quantidade, valor unitário e subtotal</caption>
                   <thead>
@@ -429,7 +429,7 @@ export function SaleDetailView({
           ) : null}
         </div>
 
-        <aside className="order-1 flex flex-col gap-6 lg:order-2 lg:sticky lg:top-6 lg:self-start">
+          <aside className="order-1 flex min-w-0 flex-col gap-6 lg:order-2 lg:sticky lg:top-6 lg:self-start">
           <section aria-labelledby="sale-actions-title" className="rounded-2xl border border-border bg-card p-5">
             <h2 id="sale-actions-title" className="text-base font-semibold">
               Ações da venda

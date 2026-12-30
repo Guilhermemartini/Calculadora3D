@@ -202,7 +202,7 @@ export function CatalogSettingsForm({ initial }: { initial: CatalogAdminSettings
               </div>
             </dl>
             <div className="flex flex-wrap items-center gap-3">
-              <Button render={<Link href="/configuracoes" />} variant="outline" size="sm">
+              <Button render={<Link href="/configuracoes" />} nativeButton={false} variant="outline" size="sm">
                 <ExternalLink /> Editar em Configurações da empresa
               </Button>
               {!whatsappValid ? (

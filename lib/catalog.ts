@@ -160,7 +160,9 @@ export const AVAILABILITY_STATE_LABELS: Record<ProductAvailabilityState, string>
 export function productionLeadLabel(days: number | null, type: CatalogDayType): string {
   if (days === null || !Number.isFinite(days) || days < 0) return ""
   if (days === 0) return "Produção imediata"
-  return `${days} ${days === 1 ? "dia" : "dias"} ${CATALOG_DAY_TYPE_LABELS[type]}`
+  // Os rótulos de tipo já incluem a palavra "dias"; aqui usamos só o qualificador para não repetir.
+  const qualifier = type === "business" ? "úteis" : "corridos"
+  return `${days} ${days === 1 ? "dia" : "dias"} ${qualifier}`
 }
 
 export function slugifyCatalogText(value: string): string {

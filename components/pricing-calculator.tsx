@@ -34,7 +34,8 @@ import {
   type Urgency,
   calculate,
 } from "@/lib/calc"
-import { Box, Clock, FileText, Package, User } from "lucide-react"
+import { Box, Clock, FileText, Package, Store, User } from "lucide-react"
+import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 const DEFAULT_INPUT: CalculatorInput = {
@@ -289,6 +290,14 @@ export function PricingCalculator({
     }
   }
 
+  // Leva custo de produção e preço de venda por peça para o cadastro de produto do catálogo.
+  const unitCount = Math.max(1, calculationInput.quantity || 1)
+  const productionCostPerPiece =
+    (result.filamentCost + result.printerCost + result.failureReserve + result.finishingCost + result.itemsCost) /
+    unitCount
+  const catalogProductHref =
+    `/catalogo/produtos/novo?custo=${productionCostPerPiece.toFixed(2)}&preco=${result.finalPerPiece.toFixed(2)}`
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
       {/* Formulário */}
@@ -524,6 +533,20 @@ export function PricingCalculator({
           <Button variant="outline" size="lg" className="h-11 w-full text-sm" onClick={() => setQuoteOpen(true)} disabled={loadState !== "ready"}>
             Gerar orçamento em PDF
           </Button>
+          <Button
+            variant="outline"
+            size="lg"
+            className="h-11 w-full text-sm"
+            render={<Link href={catalogProductHref} />}
+            nativeButton={false}
+            disabled={loadState !== "ready"}
+          >
+            <Store />
+            Cadastrar no catálogo
+          </Button>
+          <p className="-mt-1 text-xs leading-relaxed text-muted-foreground text-pretty">
+            Abre o cadastro de produto do catálogo com o custo de produção e o preço de venda por peça já preenchidos.
+          </p>
         </div>
       </div>
 

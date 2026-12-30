@@ -146,7 +146,7 @@ function ProductDetailsDialog({ product, onClose }: { product: CatalogProduct; o
         </div>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>Fechar</Button>
-          <Button render={<Link href={`/catalogo/produtos/${product.id}/editar`} />}>
+          <Button render={<Link href={`/catalogo/produtos/${product.id}/editar`} />} nativeButton={false}>
             <Pencil /> Editar produto
           </Button>
         </div>
@@ -413,7 +413,7 @@ export function ProductsPanel({
             <h2 className="text-base font-semibold">Produtos</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">Gerencie os produtos do seu catálogo. Esta tela é exclusiva para uso administrativo.</p>
           </div>
-          <Button render={<Link href="/catalogo/produtos/novo" />} className="h-10 px-4">
+          <Button render={<Link href="/catalogo/produtos/novo" />} nativeButton={false} className="h-10 px-4">
             <Plus /> Cadastrar produto
           </Button>
         </header>
@@ -468,7 +468,7 @@ export function ProductsPanel({
             <Boxes className="mx-auto size-6 text-muted-foreground" />
             <p className="mt-3 text-sm font-medium">Nenhum produto cadastrado.</p>
             <p className="mt-1 text-xs text-muted-foreground">Cadastre o primeiro produto para montar a vitrine do seu catálogo.</p>
-            <Button render={<Link href="/catalogo/produtos/novo" />} size="lg" className="mt-4 h-10 px-4">
+            <Button render={<Link href="/catalogo/produtos/novo" />} nativeButton={false} size="lg" className="mt-4 h-10 px-4">
               <Plus /> Cadastrar produto
             </Button>
           </div>

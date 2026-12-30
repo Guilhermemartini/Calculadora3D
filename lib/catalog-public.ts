@@ -326,7 +326,8 @@ export async function loadPublicCatalog(input: {
   }
 
   if (input.productSlug) {
-    const product = productsAll.find((item) => item.slug === input.productSlug.trim().toLowerCase())
+    const productSlug = input.productSlug.trim().toLowerCase()
+    const product = productsAll.find((item) => item.slug === productSlug)
     if (!product) return { status: "unavailable" }
     return { status: "ok", catalog: catalogBase, product }
   }

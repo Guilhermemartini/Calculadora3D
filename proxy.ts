@@ -25,6 +25,7 @@ export const config = {
     "/orcamentos/:path*",
     "/notas/:path*",
     "/configuracoes/:path*",
+    "/vendas/:path*",
     "/catalogo/produtos/:path*",
     "/catalogo/categorias/:path*",
     "/catalogo/configuracoes/:path*",

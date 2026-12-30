@@ -29,6 +29,7 @@ const APPROVED_ONLY_LINKS = [
   { href: "/configuracoes", label: "Configurações" },
   { href: "/catalogo/produtos", label: "Catálogo" },
   { href: "/notas", label: "Notas" },
+  { href: "/vendas", label: "Vendas" },
 ] as const
 
 export default async function RestrictedAccessPage({

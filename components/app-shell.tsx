@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 import { authClient } from "@/lib/auth-client"
 import { loginPath } from "@/lib/redirects"
 import { getCurrentAccess } from "@/app/actions/session-access"
-import { Boxes, Calculator, CalendarDays, FileText, Layers, Link2, Menu, Settings, ShieldCheck, StickyNote, Store, type LucideIcon } from "lucide-react"
+import { Boxes, Calculator, CalendarDays, FileText, Layers, Link2, Menu, Receipt, Settings, ShieldCheck, StickyNote, Store, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { type ReactNode, useEffect, useState } from "react"
@@ -16,6 +16,7 @@ const NAV: NavItem[] = [
   { href: "/", label: "Calculadora", icon: Calculator },
   { href: "/estoque", label: "Estoque", icon: Layers },
   { href: "/agenda", label: "Agenda", icon: CalendarDays },
+  { href: "/vendas", label: "Vendas", icon: Receipt },
   { href: "/atalhos", label: "Atalhos", icon: Link2 },
   { href: "/catalogo", label: "Catálogo", icon: Store },
   { href: "/orcamentos", label: "Orçamentos", icon: FileText },

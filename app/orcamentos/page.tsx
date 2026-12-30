@@ -1,11 +1,10 @@
 import { AppShell } from "@/components/app-shell"
 import { BudgetManager } from "@/components/budget-manager"
-import { CompanySettingsForm } from "@/components/company-settings-form"
 import { getCompanySettings } from "@/app/actions/company-settings"
 import { requireLegacyPageAccess } from "@/lib/authz"
 
 export default async function OrcamentosPage() {
-  await requireLegacyPageAccess("budgets")
+  await requireLegacyPageAccess("budgets", "/orcamentos")
   const company = await getCompanySettings()
   return (
     <AppShell>
@@ -15,7 +14,6 @@ export default async function OrcamentosPage() {
             <h1 className="text-2xl font-semibold tracking-tight">Orçamentos</h1>
             <p className="mt-1 text-sm text-muted-foreground">Consulte, edite e gerencie seus orçamentos salvos.</p>
           </div>
-          <CompanySettingsForm initialSettings={company} />
           <BudgetManager company={company} />
         </div>
       </main>

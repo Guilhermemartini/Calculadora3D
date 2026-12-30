@@ -26,10 +26,7 @@ function downloadBudgetPDF(budget: Budget, company: CompanyInfo) {
     filamentPricePerKg: 100,
     quantity: 1,
     finishing: legacyFinishing === "Lixar e Pintar" ? "both" : legacyFinishing === "Lixar" ? "sanding" : legacyFinishing === "Pintar" ? "painting" : "none",
-    additionalCosts: budget.finishes.some((finish) => finish.name === "Embalagem")
-      ? budget.finishes.some((finish) => finish.name === "Acessório") ? "both" : "packaging"
-      : budget.finishes.some((finish) => finish.name === "Acessório") ? "accessory" : "none",
-    additionalCostQuantity: null,
+    includedItems: [],
     urgency: "normal",
     discountValue: 0,
     discountType: "brl",

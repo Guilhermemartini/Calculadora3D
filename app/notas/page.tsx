@@ -5,7 +5,7 @@ import { listNotes } from "@/app/actions/notes"
 import { requireNotesPageAccess } from "@/lib/notes-auth"
 
 export default async function NotesPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
-  await requireNotesPageAccess()
+  await requireNotesPageAccess("/notas")
   const [{ saved }, notes] = await Promise.all([searchParams, listNotes()])
   const initialMessage = saved === "created" ? "Nota salva com sucesso." : saved === "updated" ? "Nota atualizada com sucesso." : undefined
   return (

@@ -56,6 +56,7 @@ export function NumberInput({
   suffix,
   disabled,
   allowEmpty = false,
+  "aria-label": ariaLabel,
 }: {
   id?: string
   value: number
@@ -68,6 +69,7 @@ export function NumberInput({
   suffix?: string
   disabled?: boolean
   allowEmpty?: boolean
+  "aria-label"?: string
 }) {
   const [typedText, setTypedText] = useState(() => toInputText(value, allowEmpty))
   const shownText = parseInputText(typedText, min) !== value ? toInputText(value, allowEmpty) : typedText
@@ -80,6 +82,7 @@ export function NumberInput({
       ) : null}
       <input
         id={id}
+        aria-label={ariaLabel}
         type="number"
         inputMode="decimal"
         value={allowEmpty ? shownText : Number.isFinite(value) ? value : ""}

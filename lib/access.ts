@@ -28,8 +28,48 @@ export async function getAccessProfile(userId: string): Promise<AccessProfile> {
   return row ? { status: row.status, isAdmin: row.is_admin } : PENDING_PROFILE
 }
 
-export function restrictedPathFor(status: AccessStatus) {
-  return status === "pending" ? "/aguardando-aprovacao" : "/acesso-restrito"
+export const ACCESS_MODULE_LABELS = {
+  calculator: "a calculadora",
+  filaments: "o estoque de filamentos",
+  agenda: "a agenda",
+  shortcuts: "os atalhos",
+  budgets: "os orçamentos",
+  admin: "o gerenciamento de acessos",
+} as const
+
+export type AccessModuleKey = keyof typeof ACCESS_MODULE_LABELS
+
+export const ACCESS_MODULE_ROUTES: Record<AccessModuleKey, string> = {
+  calculator: "/",
+  filaments: "/estoque",
+  agenda: "/agenda",
+  shortcuts: "/atalhos",
+  budgets: "/orcamentos",
+  admin: "/acessos",
+}
+
+export function isAccessModuleKey(value: string | undefined): value is AccessModuleKey {
+  return value !== undefined && value in ACCESS_MODULE_LABELS
+}
+
+export function restrictedPathFor(status: AccessStatus, deniedModule?: AccessModuleKey) {
+  if (status === "pending") return "/aguardando-aprovacao"
+  if (status === "approved" && deniedModule) return `/acesso-restrito?modulo=${deniedModule}`
+  return "/acesso-restrito"
+}
+
+export async function hasAccessModule(
+  userId: string,
+  profile: AccessProfile,
+  module: AccessModuleKey,
+): Promise<boolean> {
+  if (profile.status !== "approved") return false
+  if (module === "admin") return profile.isAdmin
+  const result = await authDatabase.query<{ module_key: string }>(
+    `SELECT module_key FROM auth.legacy_data_access WHERE user_id = $1 AND module_key = $2 LIMIT 1`,
+    [userId, module],
+  )
+  return result.rows.length > 0
 }
 
 export async function listManagedUsers(): Promise<ManagedUser[]> {

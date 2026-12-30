@@ -4,6 +4,7 @@ import { getCalculatorSettings, saveCalculatorSettings, type CalculatorSettings 
 import { saveBudget, type Budget } from "@/app/actions/budgets"
 import { AdvancedParamsSection } from "@/components/advanced-params"
 import { Field, NumberInput, Select, Switch } from "@/components/form-controls"
+import { IncludedItemsField } from "@/components/included-items-field"
 import { PhoneInput } from "@/components/phone-input"
 import { PriceAdjustmentFields } from "@/components/price-adjustment-fields"
 import { QuoteDialog } from "@/components/quote-dialog"
@@ -21,10 +22,10 @@ import {
   sanitizeValidityDays,
 } from "@/lib/quote-details"
 import { upload as uploadToBlob } from "@vercel/blob/client"
+import type { SelectableStockItem } from "@/lib/stock"
 import {
   type AdvancedParams,
   type CalculatorInput,
-  type AdditionalCosts,
   DEFAULT_PARAMS,
   FINISHING_LABELS,
   type Finishing,
@@ -33,7 +34,8 @@ import {
   type Urgency,
   calculate,
 } from "@/lib/calc"
-import { Box, Clock, FileText, Package, User } from "lucide-react"
+import { Box, Clock, FileText, Package, Store, User } from "lucide-react"
+import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 const DEFAULT_INPUT: CalculatorInput = {
@@ -45,8 +47,7 @@ const DEFAULT_INPUT: CalculatorInput = {
   filamentPricePerKg: 100,
   quantity: 1,
   finishing: "none",
-  additionalCosts: "none",
-  additionalCostQuantity: null,
+  includedItems: [],
   urgency: "normal",
   discountValue: 0,
   discountType: "brl",
@@ -70,10 +71,9 @@ function settingsFromParams(params: AdvancedParams): CalculatorSettings {
     urgencyNormal: params.urgency.normal,
     urgencyUrgent: params.urgency.urgent,
     urgencyVeryUrgent: params.urgency.veryUrgent,
-    packagingQuantity: params.packagingQuantity,
-    packagingTotalCost: params.packagingTotalCost,
-    accessoryQuantity: params.accessoryQuantity,
-    accessoryTotalCost: params.accessoryTotalCost,
+    includedItemsMargin: params.includedItemsMargin,
+    printFailureEnabled: params.printFailureEnabled,
+    printFailurePercent: params.printFailurePercent,
     roundFinalValue: params.roundFinalValue,
   }
 }
@@ -85,10 +85,9 @@ function paramsFromSettings(settings: CalculatorSettings): AdvancedParams {
     profitMargin: settings.profitMargin,
     sandingCost: settings.sandingCost,
     paintingCost: settings.paintingCost,
-    packagingQuantity: settings.packagingQuantity,
-    packagingTotalCost: settings.packagingTotalCost,
-    accessoryQuantity: settings.accessoryQuantity,
-    accessoryTotalCost: settings.accessoryTotalCost,
+    includedItemsMargin: settings.includedItemsMargin,
+    printFailureEnabled: settings.printFailureEnabled,
+    printFailurePercent: settings.printFailurePercent,
     roundFinalValue: settings.roundFinalValue,
     urgency: {
       normal: settings.urgencyNormal,
@@ -102,7 +101,17 @@ function sameSettings(left: CalculatorSettings | null, right: CalculatorSettings
   return left !== null && JSON.stringify(left) === JSON.stringify(right)
 }
 
-export function PricingCalculator({ userId, initialBudget, company }: { userId: string; initialBudget: Budget | null; company: CompanyInfo }) {
+export function PricingCalculator({
+  userId,
+  initialBudget,
+  company,
+  stockItems,
+}: {
+  userId: string
+  initialBudget: Budget | null
+  company: CompanyInfo
+  stockItems: SelectableStockItem[]
+}) {
   const initialCalculatorData = useMemo(
     () => readBudgetCalculatorData(initialBudget?.snapshotData ?? null),
     [initialBudget?.snapshotData],
@@ -246,11 +255,28 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
         uploadedPathname = blob.pathname
         stlFileData = blob.pathname
       }
-      const snapshot = createBudgetSnapshot(budgetName.trim(), { input: calculationInput, params })
+      // Snapshot preserva os valores efetivamente usados: margem dos itens e subtotal comercial.
+      const snapshotInput: CalculatorInput = {
+        ...calculationInput,
+        includedItems: result.includedItems.map((item) => ({
+          id: item.id,
+          name: item.name,
+          category: item.category,
+          imagePath: item.imagePath,
+          unitCost: item.unitCost,
+          quantity: item.quantity,
+          marginPercent: item.marginPercent,
+          subtotal: item.subtotal,
+        })),
+      }
+      const snapshot = createBudgetSnapshot(budgetName.trim(), { input: snapshotInput, params })
       await saveBudget({
         id, name: budgetName.trim(), stlFileName: stlFile?.name ?? initialBudget?.stlFileName ?? null, stlFileData, snapshotData: snapshot,
         weight: input.weight, hours: input.hours, minutes: input.minutes, printValue: result.final,
-        finishes: [{ name: FINISHING_LABELS[input.finishing], value: result.finishingCost }, { name: "Embalagem", value: result.packagingCost }, { name: "Acessório", value: result.accessoryCost }].filter((item) => item.value > 0),
+        finishes: [
+          { name: FINISHING_LABELS[input.finishing], value: result.finishingCost },
+          ...result.includedItems.map((item) => ({ name: item.name, value: item.subtotal })),
+        ].filter((item) => item.value > 0),
         freightEnabled: calculationInput.freightEnabled, origin: calculationInput.freightOrigin || null, destination: calculationInput.freightDestination || null, distanceKm: calculationInput.freightDistanceKm, vehicle: calculationInput.vehicle, freightValue: result.freightCost, totalValue: result.final, customer, commercial,
       })
       setBudgetSaved(true)
@@ -263,6 +289,14 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
       setStlUploadProgress(null)
     }
   }
+
+  // Leva custo de produção e preço de venda por peça para o cadastro de produto do catálogo.
+  const unitCount = Math.max(1, calculationInput.quantity || 1)
+  const productionCostPerPiece =
+    (result.filamentCost + result.printerCost + result.failureReserve + result.finishingCost + result.itemsCost) /
+    unitCount
+  const catalogProductHref =
+    `/catalogo/produtos/novo?custo=${productionCostPerPiece.toFixed(2)}&preco=${result.finalPerPiece.toFixed(2)}`
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -392,19 +426,6 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
                 }))}
               />
             </Field>
-            <Field label="Itens inclusos">
-              <Select
-                value={input.additionalCosts}
-                onChange={(v) => set("additionalCosts", v as AdditionalCosts)}
-                disabled={filamentOnly}
-                options={[
-                  { value: "none", label: "Nenhum" },
-                  { value: "packaging", label: "Embalagem" },
-                  { value: "accessory", label: "Acessório" },
-                  { value: "both", label: "Embalagem e Acessório" },
-                ]}
-              />
-            </Field>
             <Field label="Urgência">
               <Select
                 value={input.urgency}
@@ -416,22 +437,14 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
                 }))}
               />
             </Field>
-            {input.additionalCosts !== "none" ? (
-              <Field
-                label="Quantidade de itens inclusos"
-                htmlFor="additional-cost-quantity"
-                hint="Quantidade de embalagens e acessórios, independente da quantidade de impressão."
-              >
-                <NumberInput
-                  id="additional-cost-quantity"
-                  value={input.additionalCostQuantity ?? input.quantity}
-                  onChange={(v) => set("additionalCostQuantity", Math.max(1, Math.round(v)))}
-                  min={1}
-                  step={1}
-                  disabled={filamentOnly}
-                />
-              </Field>
-            ) : null}
+            <IncludedItemsField
+              items={input.includedItems}
+              onChange={(items) => set("includedItems", items)}
+              stockItems={stockItems}
+              marginPercent={params.includedItemsMargin}
+              defaultQuantity={input.quantity}
+              disabled={filamentOnly}
+            />
           </div>
 
           <div className="mt-4 flex flex-col gap-6">
@@ -508,7 +521,11 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
       {/* Resumo (fixo em telas grandes) */}
       <div className="lg:sticky lg:top-6 lg:self-start">
         <div className="flex flex-col gap-4">
-          <SummaryPanel input={calculationInput} result={result} />
+          <SummaryPanel
+            input={calculationInput}
+            result={result}
+            showFailureReserve={params.printFailureEnabled && !input.filamentOnly}
+          />
           <Button size="lg" className="h-11 w-full text-sm" onClick={handleSaveBudget} disabled={!budgetName.trim() || savingBudget || loadState !== "ready"}>
             <FileText />
             {savingBudget ? "Salvando..." : budgetSaved ? (initialBudget ? "Orçamento atualizado" : "Orçamento salvo") : (initialBudget ? "Salvar alterações" : "Salvar orçamento")}
@@ -516,6 +533,20 @@ export function PricingCalculator({ userId, initialBudget, company }: { userId: 
           <Button variant="outline" size="lg" className="h-11 w-full text-sm" onClick={() => setQuoteOpen(true)} disabled={loadState !== "ready"}>
             Gerar orçamento em PDF
           </Button>
+          <Button
+            variant="outline"
+            size="lg"
+            className="h-11 w-full text-sm"
+            render={<Link href={catalogProductHref} />}
+            nativeButton={false}
+            disabled={loadState !== "ready"}
+          >
+            <Store />
+            Cadastrar no catálogo
+          </Button>
+          <p className="-mt-1 text-xs leading-relaxed text-muted-foreground text-pretty">
+            Abre o cadastro de produto do catálogo com o custo de produção e o preço de venda por peça já preenchidos.
+          </p>
         </div>
       </div>
 

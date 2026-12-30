@@ -2,8 +2,9 @@
 
 import { cn } from "@/lib/utils"
 import { authClient } from "@/lib/auth-client"
+import { loginPath } from "@/lib/redirects"
 import { getCurrentAccess } from "@/app/actions/session-access"
-import { Boxes, Calculator, CalendarDays, FileText, Layers, Link2, Menu, ShieldCheck, StickyNote, type LucideIcon } from "lucide-react"
+import { Boxes, Calculator, CalendarDays, FileText, Layers, Link2, Menu, Receipt, Settings, ShieldCheck, StickyNote, Store, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { type ReactNode, useEffect, useState } from "react"
@@ -13,11 +14,14 @@ type NavItem = { href: string; label: string; icon: LucideIcon }
 
 const NAV: NavItem[] = [
   { href: "/", label: "Calculadora", icon: Calculator },
-  { href: "/estoque", label: "Estoque de Filamentos", icon: Layers },
+  { href: "/estoque", label: "Estoque", icon: Layers },
   { href: "/agenda", label: "Agenda", icon: CalendarDays },
+  { href: "/vendas", label: "Vendas", icon: Receipt },
   { href: "/atalhos", label: "Atalhos", icon: Link2 },
+  { href: "/catalogo", label: "Catálogo", icon: Store },
   { href: "/orcamentos", label: "Orçamentos", icon: FileText },
   { href: "/notas", label: "Notas", icon: StickyNote },
+  { href: "/configuracoes", label: "Configurações", icon: Settings },
 ]
 
 const ADMIN_NAV_ITEM: NavItem = { href: "/acessos", label: "Acessos", icon: ShieldCheck }
@@ -68,13 +72,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { data: session, isPending, error } = authClient.useSession()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState("")
   const { data: access } = useSWR("current-access", getCurrentAccess)
   const navItems = access?.isAdmin ? [...NAV, ADMIN_NAV_ITEM] : NAV
 
   useEffect(() => {
     if (!isPending && !error && !session) {
-      const returnTo = encodeURIComponent(pathname || "/")
-      router.replace(`/login?reason=session-expired&returnTo=${returnTo}`)
+      router.replace(loginPath(`${window.location.pathname}${window.location.search}`))
     }
   }, [error, isPending, pathname, router, session])
 
@@ -118,15 +122,27 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="max-w-[55vw] truncate text-xs text-muted-foreground sm:text-sm">
             {session?.user.email ?? "Sessão verificada"}
           </span>
+          {signOutError ? (
+            <span role="alert" className="text-xs text-destructive">
+              {signOutError}
+            </span>
+          ) : null}
           <button
             type="button"
             disabled={signingOut}
             onClick={async () => {
               setSigningOut(true)
+              setSignOutError("")
               try {
-                await authClient.signOut()
+                const result = await authClient.signOut()
+                if (result.error) {
+                  setSignOutError("Não foi possível sair. Tente novamente.")
+                  return
+                }
                 router.replace("/login")
                 router.refresh()
+              } catch {
+                setSignOutError("Não foi possível sair. Tente novamente.")
               } finally {
                 setSigningOut(false)
               }

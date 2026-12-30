@@ -1,13 +1,14 @@
 import { SignOutButton } from "@/components/access/sign-out-button"
 import { getAccessProfile, restrictedPathFor } from "@/lib/access"
 import { auth } from "@/lib/auth"
+import { loginPath } from "@/lib/redirects"
 import { Clock } from "lucide-react"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
 export default async function AwaitingApprovalPage() {
   const session = await auth.api.getSession({ headers: await headers() })
-  if (!session?.user) redirect("/login?reason=session-expired")
+  if (!session?.user) redirect(loginPath())
 
   const profile = await getAccessProfile(session.user.id)
   if (profile.status === "approved") redirect("/")

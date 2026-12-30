@@ -1,10 +1,14 @@
 "use client"
 
 import { Field, NumberInput, Switch } from "@/components/form-controls"
-import { type AdvancedParams, unitAdditionalCost } from "@/lib/calc"
+import type { AdvancedParams } from "@/lib/calc"
 import { cn } from "@/lib/utils"
 import { ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-react"
 import { useState } from "react"
+
+function round2(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100
+}
 
 export function AdvancedParamsSection({
   params,
@@ -35,6 +39,10 @@ export function AdvancedParamsSection({
   const set = (patch: Partial<AdvancedParams>) => onChange({ ...params, ...patch })
   const setUrgency = (patch: Partial<AdvancedParams["urgency"]>) =>
     onChange({ ...params, urgency: { ...params.urgency, ...patch } })
+
+  const failurePercentInvalid =
+    !Number.isFinite(params.printFailurePercent) || params.printFailurePercent < 0 || params.printFailurePercent > 100
+  const failurePercentTooPrecise = Math.abs(params.printFailurePercent * 100 - Math.round(params.printFailurePercent * 100)) > 1e-6
 
   return (
     <div className="rounded-2xl border border-border bg-card text-card-foreground shadow-sm">
@@ -75,7 +83,7 @@ export function AdvancedParamsSection({
                 disabled={disabled}
               />
             </Field>
-            <Field label="Margem de lucro">
+            <Field label="Margem de lucro geral">
               <NumberInput
                 value={params.profitMargin}
                 onChange={(v) => set({ profitMargin: v })}
@@ -89,26 +97,25 @@ export function AdvancedParamsSection({
             <Field label="Valor para pintar">
               <NumberInput value={params.paintingCost} onChange={(v) => set({ paintingCost: v })} prefix="R$" disabled={disabled} />
             </Field>
-            <Field label="Quantidade de embalagens">
-              <NumberInput value={params.packagingQuantity} onChange={(v) => set({ packagingQuantity: v })} suffix="un." min={0} disabled={disabled} />
-            </Field>
-            <Field label="Valor da embalagem">
-              <NumberInput value={params.packagingTotalCost} onChange={(v) => set({ packagingTotalCost: v })} prefix="R$" min={0} disabled={disabled} />
-            </Field>
-            <Field label="Quantidade de acessórios">
-              <NumberInput value={params.accessoryQuantity} onChange={(v) => set({ accessoryQuantity: v })} suffix="un." min={0} disabled={disabled} />
-            </Field>
-            <Field label="Valor dos acessórios">
-              <NumberInput value={params.accessoryTotalCost} onChange={(v) => set({ accessoryTotalCost: v })} prefix="R$" min={0} disabled={disabled} />
-            </Field>
           </div>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-              Custo por embalagem: <strong className="text-foreground">R$ {unitAdditionalCost(params.packagingQuantity, params.packagingTotalCost).toFixed(2).replace(".", ",")}</strong>
-            </div>
-            <div className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-              Custo por acessório: <strong className="text-foreground">R$ {unitAdditionalCost(params.accessoryQuantity, params.accessoryTotalCost).toFixed(2).replace(".", ",")}</strong>
-            </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4">
+            <Field
+              label="Margem de lucro dos itens inclusos"
+              htmlFor="included-items-margin"
+              hint="Percentual de lucro aplicado às embalagens e acessórios."
+            >
+              <NumberInput
+                id="included-items-margin"
+                value={params.includedItemsMargin}
+                onChange={(v) => set({ includedItemsMargin: round2(Math.max(0, v)) })}
+                suffix="%"
+                step={0.01}
+                min={0}
+                placeholder="Informar percentual"
+                disabled={disabled}
+              />
+            </Field>
           </div>
 
           <div className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-border bg-muted/30 px-4 py-3">
@@ -125,6 +132,45 @@ export function AdvancedParamsSection({
               onChange={(v) => set({ roundFinalValue: v })}
               disabled={disabled}
             />
+          </div>
+
+          <div className="mt-4 rounded-xl border border-border bg-muted/30 px-4 py-3">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <label htmlFor="print-failure-enabled" className="text-sm font-medium text-foreground">
+                  Percentual de falha de impressão
+                </label>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                  Adicione uma margem de segurança ao custo de impressão para compensar possíveis falhas e desperdícios durante a produção.
+                </p>
+              </div>
+              <Switch
+                id="print-failure-enabled"
+                aria-label="Percentual de falha de impressão"
+                checked={params.printFailureEnabled}
+                onChange={(v) => set({ printFailureEnabled: v })}
+                disabled={disabled}
+              />
+            </div>
+            <div className="mt-3 max-w-xs">
+              <label htmlFor="print-failure-percent" className="mb-1.5 block text-sm font-medium text-foreground/90">
+                Percentual
+              </label>
+              <NumberInput
+                id="print-failure-percent"
+                value={params.printFailurePercent}
+                onChange={(v) => set({ printFailurePercent: round2(v) })}
+                suffix="%"
+                step={0.01}
+                disabled={disabled || !params.printFailureEnabled}
+                placeholder="0"
+              />
+              {params.printFailureEnabled && (failurePercentInvalid || failurePercentTooPrecise) ? (
+                <p role="alert" className="mt-1.5 text-xs text-destructive">
+                  Informe um percentual entre 0% e 100%, com até duas casas decimais.
+                </p>
+              ) : null}
+            </div>
           </div>
 
           <div className="mt-5">
@@ -171,13 +217,13 @@ export function AdvancedParamsSection({
               {loadState === "ready" && dirty && !saving ? <p className="text-amber-700 dark:text-amber-400">Há alterações pendentes.</p> : null}
               {loadState === "ready" && saving ? <p className="text-muted-foreground">Salvando parâmetros...</p> : null}
               {loadState === "ready" && !saving && saveState === "saved" && !dirty ? <p className="text-emerald-700 dark:text-emerald-400">Parâmetros salvos.</p> : null}
-              {loadState === "ready" && !saving && saveState === "error" ? <p role="alert" className="text-destructive">Não foi possível salvar. Seus valores foram mantidos; tente novamente.</p> : null}
+              {loadState === "ready" && !saving && saveState === "error" ? <p role="alert" className="text-destructive">Não foi possível salvar. Seus valores foram mantidos; revise os dados e tente novamente.</p> : null}
               {loadState === "ready" && saving && changedDuringSave ? <p className="text-amber-700 dark:text-amber-400">A edição mais recente ficará pendente após esta gravação.</p> : null}
             </div>
             <button
               type="button"
               onClick={onSave}
-              disabled={disabled || saving || !dirty}
+              disabled={disabled || saving || !dirty || (params.printFailureEnabled && (failurePercentInvalid || failurePercentTooPrecise))}
               className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
             >
               {saving ? "Salvando..." : "Salvar parâmetros"}

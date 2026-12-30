@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf"
 import type { CalculationResult, CalculatorInput } from "@/lib/calc"
+import { companyDisplayName, formatCompanyAddress } from "@/lib/company"
 import { formatPhoneForDisplay } from "@/lib/phone"
 import type { QuoteDocumentData } from "@/lib/quote-details"
 import { buildQuoteDocumentModel, type QuoteField, type QuoteValueField } from "@/lib/quote-document"
@@ -127,10 +128,16 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
     doc.addImage(company.logoData, imageFormat(company.logoData), MARGIN_X, HEADER_TOP, properties.width * ratio, logoHeight)
     leftBottom = HEADER_TOP + logoHeight + 4
   }
-  if (company.companyName.trim()) {
+  const displayName = companyDisplayName(company)
+  if (displayName) {
     setFont("bold", 12)
-    doc.text(company.companyName.trim(), MARGIN_X, leftBottom + 4)
+    doc.text(displayName, MARGIN_X, leftBottom + 4)
     leftBottom += 7
+  }
+  if (company.taxId.trim()) {
+    setFont("normal", 8, COLOR_MUTED)
+    doc.text(`CPF/CNPJ: ${company.taxId.trim()}`, MARGIN_X, leftBottom + 1)
+    leftBottom += 5
   }
   setFont("bold", 20, COLOR_PRIMARY)
   doc.text("Orçamento", pageWidth - MARGIN_X, HEADER_TOP + 6, { align: "right" })
@@ -186,25 +193,37 @@ export function generateQuotePDF(input: CalculatorInput, result: CalculationResu
     }
   }
 
-  // Rodapé com dados comerciais da empresa, em todas as páginas
-  const footerItems = [
-    company.companyName.trim(),
+  // Rodapé com dados comerciais da empresa, em todas as páginas (somente campos preenchidos)
+  const footerContact = [
+    displayName,
     company.whatsapp.trim() ? `WhatsApp: ${formatPhoneForDisplay(company.whatsapp)}` : "",
+    company.phone.trim() && company.phone.trim() !== company.whatsapp.trim()
+      ? `Telefone: ${formatPhoneForDisplay(company.phone)}`
+      : "",
     company.instagram.trim() ? `Instagram: ${company.instagram.trim()}` : "",
     company.email.trim(),
+    company.website.trim(),
   ].filter(Boolean)
+  const footerAddress = formatCompanyAddress(company)
   const pageCount = doc.getNumberOfPages()
   for (let page = 1; page <= pageCount; page++) {
     doc.setPage(page)
-    const footerY = pageHeight - 16
+    const footerTop = pageHeight - 22
     doc.setDrawColor(...COLOR_LINE)
     doc.setLineWidth(0.3)
-    doc.line(MARGIN_X, footerY - 5, pageWidth - MARGIN_X, footerY - 5)
+    doc.line(MARGIN_X, footerTop - 5, pageWidth - MARGIN_X, footerTop - 5)
     setFont("normal", 8, COLOR_MUTED)
-    if (footerItems.length) {
-      doc.text(doc.splitTextToSize(footerItems.join("  ·  "), contentWidth * 0.7), MARGIN_X, footerY)
+    let footerY = footerTop
+    if (footerContact.length) {
+      const contactLines = doc.splitTextToSize(footerContact.join("  ·  "), contentWidth * 0.7)
+      doc.text(contactLines, MARGIN_X, footerY)
+      footerY += contactLines.length * 3.5
     }
-    doc.text("Valores sujeitos a alteração.", pageWidth - MARGIN_X, footerY, { align: "right" })
+    if (footerAddress) {
+      const addressLines = doc.splitTextToSize(footerAddress, contentWidth * 0.7)
+      doc.text(addressLines, MARGIN_X, footerY)
+    }
+    doc.text("Valores sujeitos a alteração.", pageWidth - MARGIN_X, footerTop, { align: "right" })
   }
 
   const dateSuffix = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`

@@ -1,9 +1,9 @@
 import { LoginForm } from "@/components/login-form"
+import { auth } from "@/lib/auth"
+import { safeReturnTo } from "@/lib/redirects"
+import { headers } from "next/headers"
 import Link from "next/link"
-
-function safeReturnTo(value: string | undefined) {
-  return value?.startsWith("/") && !value.startsWith("//") ? value : "/"
-}
+import { redirect } from "next/navigation"
 
 export default async function LoginPage({
   searchParams,
@@ -11,6 +11,14 @@ export default async function LoginPage({
   searchParams: Promise<{ returnTo?: string; reason?: string }>
 }) {
   const params = await searchParams
+  const returnTo = safeReturnTo(params.returnTo)
+  let session: Awaited<ReturnType<typeof auth.api.getSession>> | null = null
+  try {
+    session = await auth.api.getSession({ headers: await headers() })
+  } catch {
+    session = null
+  }
+  if (session?.user) redirect(returnTo)
   return (
     <main className="flex min-h-svh items-center justify-center bg-background px-4 py-10">
       <section className="w-full max-w-md rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-lg sm:p-9">
@@ -37,7 +45,7 @@ export default async function LoginPage({
             Sua sessão expirou. Entre novamente para continuar.
           </p>
         ) : null}
-        <LoginForm returnTo={safeReturnTo(params.returnTo)} />
+        <LoginForm returnTo={returnTo} />
         <p className="mt-6 text-center text-sm text-muted-foreground">
           Ainda não tem conta?{" "}
           <Link href="/cadastro" className="font-medium text-foreground underline-offset-4 hover:underline">

@@ -252,3 +252,67 @@
   list-style: none;
   padding-inline-start: 0;
 }
+
+/* Vitrine pública do catálogo: tema claro próprio, isolado do tema administrativo. */
+.catalog-store {
+  color-scheme: light;
+  --store-primary: oklch(0.68 0.19 42);
+  --store-available: oklch(0.52 0.14 150);
+  --store-preorder: oklch(0.48 0.2 300);
+  --store-unavailable: oklch(0.52 0.02 285);
+  --background: oklch(0.985 0.002 90);
+  --foreground: oklch(0.21 0.01 60);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.01 60);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.01 60);
+  --primary: var(--store-primary);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.955 0.004 85);
+  --secondary-foreground: oklch(0.21 0.01 60);
+  --muted: oklch(0.955 0.004 85);
+  --muted-foreground: oklch(0.5 0.015 60);
+  --accent: oklch(0.955 0.004 85);
+  --accent-foreground: oklch(0.21 0.01 60);
+  --destructive: oklch(0.58 0.2 25);
+  --border: oklch(0.9 0.006 80);
+  --input: oklch(0.9 0.006 80);
+  --ring: var(--store-primary);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.catalog-store .store-rich-text > * + * {
+  margin-block-start: 0.75rem;
+}
+
+.catalog-store .store-rich-text p,
+.catalog-store .store-rich-text li {
+  line-height: 1.65;
+}
+
+.catalog-store .store-rich-text ul {
+  list-style: disc;
+  padding-inline-start: 1.25rem;
+}
+
+.catalog-store .store-rich-text ol {
+  list-style: decimal;
+  padding-inline-start: 1.25rem;
+}
+
+.catalog-store .store-rich-text a {
+  color: var(--store-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.catalog-store .store-rich-text strong {
+  font-weight: 600;
+}
+
+.catalog-store .store-rich-text h2,
+.catalog-store .store-rich-text h3 {
+  font-weight: 600;
+  font-size: 1.05rem;
+}

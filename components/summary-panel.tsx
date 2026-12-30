@@ -50,9 +50,11 @@ function Row({
 export function SummaryPanel({
   input,
   result,
+  showFailureReserve = false,
 }: {
   input: CalculatorInput
   result: CalculationResult
+  showFailureReserve?: boolean
 }) {
   const filamentOnly = input.filamentOnly
   const surchargeApplied = !filamentOnly && result.surchargeAmount > 0
@@ -85,21 +87,26 @@ export function SummaryPanel({
             value={filamentOnly ? "—" : formatBRL(result.printerCost)}
             muted={filamentOnly}
           />
+          {showFailureReserve ? (
+            <Row label="Reserva para falha de impressão" value={formatBRL(result.failureReserve)} />
+          ) : null}
           <Row
             label="Acabamento"
             value={filamentOnly ? "—" : formatBRL(result.finishingCost)}
             muted={filamentOnly}
           />
-          <Row
-            label="Embalagem"
-            value={filamentOnly ? "—" : formatBRL(result.packagingCost)}
-            muted={filamentOnly}
-          />
-          <Row
-            label="Acessório"
-            value={filamentOnly ? "—" : formatBRL(result.accessoryCost)}
-            muted={filamentOnly}
-          />
+          {result.includedItems.map((item) => (
+            <Row
+              key={item.id}
+              label={`${item.name} (${item.quantity.toLocaleString("pt-BR")}×)`}
+              value={formatBRL(item.subtotal)}
+              note={
+                item.marginPercent > 0
+                  ? `Custo unitário ${formatBRL(item.unitCost)} · margem de ${formatPercent(item.marginPercent)}%`
+                  : undefined
+              }
+            />
+          ))}
         </div>
 
         <div className="py-2">

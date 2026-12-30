@@ -17,10 +17,21 @@ export type CommercialDetails = {
 
 export type CompanyInfo = {
   companyName: string
+  legalName: string
+  taxId: string
   whatsapp: string
+  phone: string
   instagram: string
   email: string
+  website: string
   logoData: string | null
+  postalCode: string
+  state: string
+  city: string
+  neighborhood: string
+  street: string
+  streetNumber: string
+  addressComplement: string
 }
 
 export type QuoteDocumentData = {
@@ -50,10 +61,21 @@ export const EMPTY_COMMERCIAL: CommercialDetails = {
 
 export const EMPTY_COMPANY: CompanyInfo = {
   companyName: "",
+  legalName: "",
+  taxId: "",
   whatsapp: "",
+  phone: "",
   instagram: "",
   email: "",
+  website: "",
   logoData: null,
+  postalCode: "",
+  state: "",
+  city: "",
+  neighborhood: "",
+  street: "",
+  streetNumber: "",
+  addressComplement: "",
 }
 
 export function formatIsoDate(value: string): string {

@@ -32,15 +32,15 @@ function adjustmentLabel(label: string, type: AdjustmentType, value: number): st
   return type === "percent" ? `${label} (${formatPercent(value)}%)` : label
 }
 
-// Descreve os itens inclusos com as quantidades reais, sem custos unitários ou totais internos.
+// Descreve os itens inclusos com as quantidades reais, sem custos unitários, margens ou totais internos.
 function includedItemsValue(input: CalculatorInput): string | null {
-  if (input.filamentOnly || input.additionalCosts === "none") return null
-  const quantity = Math.max(1, Math.round(input.additionalCostQuantity ?? input.quantity))
-  const unit = quantity === 1 ? "unidade" : "unidades"
-  const parts: string[] = []
-  if (["packaging", "both"].includes(input.additionalCosts)) parts.push(`Embalagem (${quantity} ${unit})`)
-  if (["accessory", "both"].includes(input.additionalCosts)) parts.push(`Acessório (${quantity} ${unit})`)
-  return parts.join(" e ")
+  if (input.filamentOnly || !input.includedItems?.length) return null
+  const parts = input.includedItems.map((item) => {
+    const quantity = Math.max(0, item.quantity)
+    const label = Number.isInteger(quantity) ? String(quantity) : quantity.toLocaleString("pt-BR")
+    return `${item.name} (${label} ${quantity === 1 ? "unidade" : "unidades"})`
+  })
+  return parts.join(", ")
 }
 
 export function buildQuoteDocumentModel(

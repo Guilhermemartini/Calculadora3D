@@ -85,6 +85,52 @@ export async function requireLegacyPageAccess(module: LegacyModule) {
   throw new Error("Access could not be verified.")
 }
 
+// Acesso de conta para módulos novos (Configurações, Estoque, Catálogo, Vendas):
+// exige sessão válida e conta aprovada, sem vínculo com os módulos legados.
+export async function authorizeApprovedRequest(requestHeaders: Headers): Promise<AccessResult> {
+  let session: Awaited<ReturnType<typeof auth.api.getSession>>
+  try {
+    session = await auth.api.getSession({ headers: requestHeaders })
+  } catch (error) {
+    console.error("[authz] Session verification failed:", summarizeError(error))
+    return { ok: false, status: 503 }
+  }
+  if (!session) return { ok: false, status: 401 }
+
+  try {
+    const result = await authDatabase.query<{ status: AccessStatus }>(
+      `SELECT COALESCE(ua.status, 'pending') AS status
+       FROM auth."user" u
+       LEFT JOIN auth.user_access ua ON ua.user_id = u.id
+       WHERE u.id = $1`,
+      [session.user.id],
+    )
+    const row = result.rows[0]
+    if (!row) return { ok: false, status: 403, accessStatus: "pending" }
+    if (row.status !== "approved") return { ok: false, status: 403, accessStatus: row.status }
+    return { ok: true, user: session.user }
+  } catch (error) {
+    console.error("[authz] Access database query failed:", summarizeError(error))
+    return { ok: false, status: 503 }
+  }
+}
+
+export async function requireApprovedUser() {
+  const result = await authorizeApprovedRequest(await headers())
+  if (result.ok) return result.user
+  if (result.status === 401) throw new Error("Authentication required.")
+  if (result.status === 403) throw new Error("This account cannot access these records.")
+  throw new Error("Access could not be verified.")
+}
+
+export async function requireApprovedPageAccess(returnTo = "/") {
+  const result = await authorizeApprovedRequest(await headers())
+  if (result.ok) return result.user
+  if (result.status === 401) redirect(`/login?reason=session-expired&returnTo=${encodeURIComponent(returnTo)}`)
+  if (result.status === 403) redirect(restrictedPathFor(result.accessStatus ?? "pending"))
+  throw new Error("Access could not be verified.")
+}
+
 export async function requireAdminAccess(): Promise<AuthenticatedUser> {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) throw new Error("Authentication required.")

@@ -81,7 +81,10 @@ export async function requireLegacyPageAccess(module: LegacyModule) {
   const result = await authorizeLegacyRequest(await headers(), module)
   if (result.ok) return result.user
   if (result.status === 401) redirect("/login?reason=session-expired")
-  if (result.status === 403) redirect(restrictedPathFor(result.accessStatus ?? "pending"))
+  if (result.status === 403) {
+    const status = result.accessStatus ?? "pending"
+    redirect(restrictedPathFor(status, status === "approved" ? module : undefined))
+  }
   throw new Error("Access could not be verified.")
 }
 
@@ -143,6 +146,7 @@ export async function requireAdminPageAccess(): Promise<AuthenticatedUser> {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) redirect("/login?reason=session-expired&returnTo=%2Facessos")
   const profile = await getAccessProfile(session.user.id)
-  if (profile.status !== "approved" || !profile.isAdmin) redirect(restrictedPathFor(profile.status))
+  if (profile.status !== "approved") redirect(restrictedPathFor(profile.status))
+  if (!profile.isAdmin) redirect(restrictedPathFor("approved", "admin"))
   return session.user
 }
